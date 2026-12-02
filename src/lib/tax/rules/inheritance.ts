@@ -4,7 +4,7 @@
 
 import { inheritanceGiftTax } from './rates.ts';
 
-/** 상속세 산출세액 (상증법 §26) — 증여세와 세율표가 같다 */
+/** 상속세 산출세액 (상증법 §26) — 증여세와 세율표가 같다. 과세표준 50만원 미만은 0원(§25②) */
 export function calcInheritanceTax(taxBase: number): number {
     return Math.floor(inheritanceGiftTax(taxBase));
 }

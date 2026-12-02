@@ -6,6 +6,7 @@ import RelatedCalculators from '@/components/RelatedCalculators'
 import SourceNote from '@/components/SourceNote'
 import { amountError, amountValue, formatAmount } from '@/lib/utils/amount'
 import { calcInheritanceTax, spouseDeduction, spouseStatutoryShare } from '@/lib/tax/rules/inheritance'
+import { isBelowInheritanceGiftMinimum } from '@/lib/tax/rules/rates'
 
 function fmt(n: number) { return n.toLocaleString('ko-KR') }
 
@@ -41,6 +42,7 @@ export default function InheritanceTaxCalculatorPage() {
 
   const taxBase  = Math.max(0, taxableEstate - deductNum)
   const tax      = calcInheritanceTax(taxBase)
+  const belowMinimum = isBelowInheritanceGiftMinimum(taxBase)  // 과세표준 50만원 미만: 부과하지 않음
   const filingCredit = Math.floor(tax * 0.03)  // 기한 내 신고 시 신고세액공제 3%
   // 상속세에는 지방소득세가 부과되지 않음.
   // 지방소득세(개인분 10%)는 소득세(종합·양도소득세 등)와 법인세에만 부과되며,
@@ -209,7 +211,7 @@ export default function InheritanceTaxCalculatorPage() {
 
       {hasValue ? (
         <div className="mt-6 space-y-4 animate-slide-up" aria-live="polite">
-          {taxBase > 0 ? (
+          {taxBase > 0 && !belowMinimum ? (
             <div className="rounded-2xl p-6 text-white" style={{ background: 'linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%)' }}>
               <p className="text-blue-100 text-xs font-semibold uppercase tracking-widest mb-1">예상 상속세 (산출세액)</p>
               <p className="text-4xl font-black tabular-nums">{fmt(totalTax)}<span className="text-2xl font-bold ml-1">원</span></p>
@@ -218,7 +220,11 @@ export default function InheritanceTaxCalculatorPage() {
           ) : (
             <div className="calc-card p-6 bg-emerald-50 border-emerald-100">
               <p className="text-base font-bold text-emerald-700 mb-1">상속세 없음</p>
-              <p className="text-sm text-emerald-600">상속재산이 공제한도 이하이므로 상속세가 발생하지 않습니다.</p>
+              {belowMinimum ? (
+                <p className="text-sm text-emerald-600">과세표준 {fmt(taxBase)}원이 50만원 미만이므로 상속세를 부과하지 않습니다(상속세 및 증여세법 제25조 제2항).</p>
+              ) : (
+                <p className="text-sm text-emerald-600">상속재산이 공제한도 이하이므로 상속세가 발생하지 않습니다.</p>
+              )}
             </div>
           )}
 

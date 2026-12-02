@@ -4,7 +4,7 @@
 import { useState } from 'react'
 import RelatedCalculators from '@/components/RelatedCalculators'
 import SourceNote from '@/components/SourceNote'
-import { inheritanceGiftTax } from '@/lib/tax/rules/rates'
+import { inheritanceGiftTax, isBelowInheritanceGiftMinimum } from '@/lib/tax/rules/rates'
 import { amountError, amountValue, formatAmount } from '@/lib/utils/amount'
 
 function fmt(n: number) { return n.toLocaleString('ko-KR') }
@@ -30,6 +30,7 @@ export default function GiftTaxCalculatorPage() {
 
   const taxBase  = Math.max(0, giftNum - deductNum)
   const tax      = Math.floor(inheritanceGiftTax(taxBase))            // 산출세액 (증여세 본세)
+  const belowMinimum = isBelowInheritanceGiftMinimum(taxBase)         // 과세표준 50만원 미만: 부과하지 않음
   const afterCredit = Math.floor(tax * 0.97)       // 신고세액공제 3% 적용 시 예상 납부액
 
   return (
@@ -100,7 +101,7 @@ export default function GiftTaxCalculatorPage() {
 
       {hasValue ? (
         <div className="mt-6 space-y-4 animate-slide-up" aria-live="polite">
-          {taxBase > 0 ? (
+          {taxBase > 0 && !belowMinimum ? (
             <div className="rounded-2xl p-6 text-white" style={{ background: 'linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%)' }}>
               <p className="text-blue-100 text-xs font-semibold uppercase tracking-widest mb-1">예상 증여세 (산출세액)</p>
               <p className="text-4xl font-black tabular-nums">{fmt(tax)}<span className="text-2xl font-bold ml-1">원</span></p>
@@ -111,7 +112,11 @@ export default function GiftTaxCalculatorPage() {
           ) : (
             <div className="calc-card p-6 bg-emerald-50 border-emerald-100">
               <p className="text-base font-bold text-emerald-700 mb-1">증여세 없음</p>
-              <p className="text-sm text-emerald-600">증여금액이 공제한도 이하이므로 증여세가 발생하지 않습니다. (단, 10년 내 동일인 증여분과 합산해야 정확합니다)</p>
+              {belowMinimum ? (
+                <p className="text-sm text-emerald-600">과세표준 {fmt(taxBase)}원이 50만원 미만이므로 증여세를 부과하지 않습니다(상속세 및 증여세법 제55조 제2항). (단, 10년 내 동일인 증여분과 합산해야 정확합니다)</p>
+              ) : (
+                <p className="text-sm text-emerald-600">증여금액이 공제한도 이하이므로 증여세가 발생하지 않습니다. (단, 10년 내 동일인 증여분과 합산해야 정확합니다)</p>
+              )}
             </div>
           )}
 

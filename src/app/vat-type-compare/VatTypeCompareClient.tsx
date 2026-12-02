@@ -91,7 +91,7 @@ export default function VatTypeCompareClient() {
   const thresholdLabel = industryThreshold === 48_000_000 ? '4,800만원' : '1억 400만원'
   let advice: { lean: 'simplified' | 'general' | 'neutral'; reason: string }
   if (overThreshold) {
-    advice = { lean: 'general', reason: `입력한 연매출이 이 업종의 간이과세 기준(${thresholdLabel})을 넘어, 일반과세자에 해당할 가능성이 높습니다.` }
+    advice = { lean: 'general', reason: `입력한 연매출이 이 업종의 간이과세 기준(${thresholdLabel}) 이상이어서, 일반과세자에 해당할 가능성이 높습니다.` }
   } else if (generalIsRefund) {
     advice = { lean: 'general', reason: `매입세액이 매출세액보다 많아 일반과세라면 약 ${fmt(Math.abs(generalNetVat))}원 환급이 예상됩니다. 간이과세자는 환급이 없으므로, 이 조건에서는 일반과세가 유리합니다.` }
   } else if (simplifiedExempt && generalBurden > 0) {
@@ -200,7 +200,7 @@ export default function VatTypeCompareClient() {
           {/* 자격 안내 (판정 아님) */}
           {overThreshold && (
             <div className="rounded-xl border border-amber-100 bg-amber-50 p-4 text-sm text-slate-700">
-              입력한 연매출이 이 업종의 간이과세 기준(<strong>{thresholdLabel}</strong>)을 넘습니다. 이 경우 일반과세자에 해당할 가능성이 높습니다.
+              입력한 연매출이 이 업종의 간이과세 기준(<strong>{thresholdLabel}</strong>) 이상입니다. 이 경우 일반과세자에 해당할 가능성이 높습니다.
               아래 비교는 참고용으로 두 유형의 세금 구조를 보여줍니다.
             </div>
           )}

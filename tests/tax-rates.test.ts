@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { basicIncomeTax, inheritanceGiftTax, localIncomeTax } from '../src/lib/tax/rules/rates.ts';
+import { basicIncomeTax, inheritanceGiftTax, isBelowInheritanceGiftMinimum, localIncomeTax } from '../src/lib/tax/rules/rates.ts';
 import { splitVat, vatOnInclusiveAmount } from '../src/lib/tax/rules/vat.ts';
 import { freelancerWithholding } from '../src/lib/tax/rules/freelancer.ts';
 import { calcPropertyTax } from '../src/app/property-tax-calculator/calc.ts';
@@ -32,6 +32,25 @@ test('상속·증여세 누진세율 경계값 (상증법 §26·§56)', () => {
     assert.equal(inheritanceGiftTax(1_000_000_000), 240_000_000);
     assert.equal(inheritanceGiftTax(3_000_000_000), 1_040_000_000);
     assert.equal(inheritanceGiftTax(5_000_000_000), 2_040_000_000);
+});
+
+// 상증법 §25②(상속세)·§55②(증여세): 과세표준이 50만원 "미만"이면 부과하지 않는다.
+// 2026-12-02 정기점검에서 과세표준 499,999원에 49,999원이 계산되던 결함의 회귀 방지.
+test('상속·증여세 과세최저한: 과세표준 50만원 미만은 0원, 정확히 50만원부터 과세', () => {
+    for (const base of [1, 100_000, 499_998, 499_999]) {
+        assert.equal(inheritanceGiftTax(base), 0, `과세표준 ${base}`);
+        assert.equal(isBelowInheritanceGiftMinimum(base), true, `과세표준 ${base}`);
+    }
+    assert.equal(inheritanceGiftTax(500_000), 50_000);
+    assert.equal(Math.floor(inheritanceGiftTax(500_001)), 50_000);
+    assert.equal(Math.floor(inheritanceGiftTax(500_010)), 50_001);
+    assert.equal(isBelowInheritanceGiftMinimum(500_000), false);
+    assert.equal(isBelowInheritanceGiftMinimum(0), false);
+    assert.equal(isBelowInheritanceGiftMinimum(-1), false);
+    // 최초 결함 사례: 성인 자녀에게 50,499,999원 증여, 공제 5천만원 → 과세표준 499,999원
+    assert.equal(Math.floor(inheritanceGiftTax(50_499_999 - 50_000_000)), 0);
+    // 기존 일반 사례는 그대로: 1억 증여·공제 5천만 → 500만원
+    assert.equal(inheritanceGiftTax(100_000_000 - 50_000_000), 5_000_000);
 });
 
 test('부가세: 공급가액 + 세액 = 입력 금액', () => {

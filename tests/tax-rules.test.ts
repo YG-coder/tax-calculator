@@ -68,6 +68,17 @@ test('상속세 누진세율 경계값', () => {
     assert.equal(calcInheritanceTax(3_000_000_000), 1_040_000_000);
 });
 
+// 상증법 §25②: 상속세 과세표준이 50만원 미만이면 부과하지 않는다.
+test('상속세 과세최저한 경계값', () => {
+    // 최초 결함 사례: 상속재산 505,499,999원 − 장례비 5,000,000원 − 일괄공제 5억원 = 499,999원
+    const taxBase = 505_499_999 - 5_000_000 - 500_000_000;
+    assert.equal(taxBase, 499_999);
+    assert.equal(calcInheritanceTax(taxBase), 0);
+    assert.equal(calcInheritanceTax(100_000), 0);
+    assert.equal(calcInheritanceTax(500_000), 50_000);
+    assert.equal(calcInheritanceTax(500_001), 50_000);
+});
+
 test('배우자 법정상속분', () => {
     assert.equal(spouseStatutoryShare(0), 1);
     assert.equal(spouseStatutoryShare(1), 0.6);

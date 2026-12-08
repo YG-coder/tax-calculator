@@ -2,6 +2,7 @@ import { SITE } from "@/lib/site";
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import ComprehensiveRealEstateTaxClient from './ComprehensiveRealEstateTaxClient'
+import NoticePaymentLink from '@/components/NoticePaymentLink'
 import { buildMetadata } from '@/lib/metadata'
 import { CRET_PAYMENT_PERIOD, CRET_TAX_YEAR } from '@/lib/tax/rules/comprehensive-real-estate'
 
@@ -41,6 +42,7 @@ export default function Page() {
                     {CRET_PAYMENT_PERIOD}입니다. 공시가격 합계 → 공제금액 → 과세표준 → 세율 → 재산세 중복분 공제 →
                     세액공제 → 세부담 상한 → 종합부동산세 → 농어촌특별세 → 최종 예상액 순서로 보여줍니다.
                 </p>
+                <NoticePaymentLink calculator="comprehensive-real-estate-tax-calculator" />
             </header>
 
             <ComprehensiveRealEstateTaxClient />

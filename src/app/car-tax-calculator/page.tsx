@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import CarTaxClient from "./CarTaxClient";
 import RelatedCalculators from "@/components/RelatedCalculators";
 import SourceNote from "@/components/SourceNote";
+import NoticePaymentLink from "@/components/NoticePaymentLink";
 import { buildMetadata } from "@/lib/metadata";
 import { CAR_TAX_YEAR } from "@/lib/tax/rules/car-tax";
 import { CALCULATOR_META } from "@/lib/content-registry";
@@ -43,6 +44,7 @@ export default function CarTaxCalculatorPage() {
           내 차의 자동차세가 얼마인지 계산해 보세요. 차량 종류·배기량·최초 등록일을 입력하면 예상 세액과
           연납 공제액을 확인할 수 있습니다. 전기차와 영업용 차량도 차량 종류와 용도를 선택해 계산하세요.
         </p>
+        <NoticePaymentLink calculator="car-tax-calculator" />
         <p className="mt-2 text-xs leading-relaxed text-slate-500">
           페이지 문구 수정일: <time dateTime={contentMeta.lastModified}>{contentMeta.lastModified}</time>
           {" · "}계산 기준 점검일: <time dateTime={contentMeta.lastReviewed}>{contentMeta.lastReviewed}</time>
@@ -134,6 +136,11 @@ export default function CarTaxCalculatorPage() {
           <p className="mt-2 text-sm leading-relaxed text-slate-600">
             연납 공제액은 고정 할인율이 아니라 「지방세법」 제128조 제3항의 계산식으로 산출합니다. 신청 시기마다
             계산식이 다릅니다. 이자율 5%는 「지방세법 시행령」 제125조 제6항에 따른 값입니다.
+          </p>
+          <p className="mt-2 text-sm leading-relaxed text-slate-600">
+            연납은 고지서를 받아 내는 납부와 달리 <strong>미리 신청</strong>해야 합니다. 신청은 위택스나 관할
+            지방자치단체에서 하고, 서울시 등록 차량은 서울시 이택스를 이용합니다. 페이지 위쪽의 ‘고지 세액
+            확인·납부’ 링크는 이미 고지된 자동차세를 내는 용도입니다.
           </p>
           <div className="mt-3 overflow-x-auto" tabIndex={0}>
             <table className="w-full min-w-[520px] border-collapse text-xs">

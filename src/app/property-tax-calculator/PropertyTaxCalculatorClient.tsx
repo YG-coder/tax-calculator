@@ -9,6 +9,7 @@ import { calcPropertyTax, TAX_YEAR } from './calc'
 import RelatedCalculators from '@/components/RelatedCalculators'
 import ResultActions from '@/components/ResultActions'
 import SourceNote from '@/components/SourceNote'
+import NoticePaymentLink from '@/components/NoticePaymentLink'
 import { amountError, amountValue, formatAmount, readPercent } from '@/lib/utils/amount'
 
 const won = (n: number) => Math.round(n).toLocaleString('ko-KR') + '원'
@@ -83,6 +84,7 @@ export default function PropertyTaxCalculatorClient() {
           주택 공시가격으로 {TAX_YEAR}년 연간 재산세와 7월·9월 납부액을 계산합니다. 1세대 1주택
           특례세율과 공정시장가액비율, 도시지역분, 지방교육세, 세부담상한을 반영합니다.
         </p>
+        <NoticePaymentLink calculator="property-tax-calculator" />
       </div>
 
       <div className="space-y-6">

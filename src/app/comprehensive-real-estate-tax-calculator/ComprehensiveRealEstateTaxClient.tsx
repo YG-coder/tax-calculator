@@ -11,13 +11,17 @@ import {
     BASIC_DEDUCTION_ONE_HOUSE,
     CRET_TAX_YEAR,
     calculateComprehensiveRealEstateTax,
+    compareJointOneHouseSpecial,
     type CretInput,
     type CretResult,
+    type JointComparison,
     type OwnershipType,
 } from '@/lib/tax/rules/comprehensive-real-estate'
 import { amountError, amountValue, formatAmount } from '@/lib/utils/amount'
 
 const won = (n: number) => `${Math.round(n).toLocaleString('ko-KR')}원`
+/** 지분율(0~1)을 퍼센트 문자열로 */
+const sharePercent = (ratio: number) => `${Math.round(ratio * 1e6) / 1e4}%`
 
 const selectClass =
     'block w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base font-medium text-slate-900 transition-colors hover:border-slate-300 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500'
@@ -117,28 +121,31 @@ export default function ComprehensiveRealEstateTaxClient() {
 
     const result = buildResult()
 
-    /** 공동명의에서 특례 신청 여부를 비교하기 위한 반대편 계산 */
-    function buildComparison(): { withoutSpecial: number; withSpecial: number } | null {
+    /** 공동명의에서 특례 신청 여부를 비교한다. 배우자 몫은 배우자 지분으로 따로 계산한다. */
+    function buildComparison(): JointComparison | null {
         // 특례는 세대가 그 주택 한 채만 가진 경우에만 신청할 수 있으므로, 그렇지 않으면 비교하지 않는다.
         if (!ready || !isJoint || Number(houseCount) !== 1 || !householdSingleHome) return null
-        const common: CretInput = {
+        return compareJointOneHouseSpecial({
             year: CRET_TAX_YEAR,
             publishedPriceTotal: amountValue(publishedPrice),
-            ownershipType: 'spouseJoint',
             ownershipRatio: Number(ownershipPercent) / 100,
-            houseCount: 1,
             age: age.trim() === '' ? null : Number(age),
             holdingYears: holdingYears.trim() === '' ? null : Number(holdingYears),
             propertyTaxPaid: propertyTaxPaid.trim() === '' ? null : amountValue(propertyTaxPaid),
             prevYearTotalTax: prevYearTotalTax.trim() === '' ? null : amountValue(prevYearTotalTax),
-        }
-        const a = calculateComprehensiveRealEstateTax({ ...common, applyJointOneHouseSpecial: false })
-        const b = calculateComprehensiveRealEstateTax({ ...common, applyJointOneHouseSpecial: true })
-        if (!a.ok || !b.ok) return null
-        return { withoutSpecial: a.totalPayable, withSpecial: b.totalPayable }
+            enteredForSpecial: applyJointSpecial,
+            assumeLatestRules,
+        })
     }
 
     const comparison = buildComparison()
+
+    /** 공동명의에서 재산세·직전년도 세액을 어느 기준으로 입력하는지 */
+    const jointBasisHint = !isJoint
+        ? ''
+        : applyJointSpecial
+          ? ' 특례 신청은 주택 전체 기준으로 계산하므로 부부에게 부과된 금액을 합쳐 입력하세요.'
+          : ' 특례를 신청하지 않으면 본인 지분에 부과된 금액만 입력하세요.'
 
     const summaryLines = result?.ok
         ? [
@@ -327,14 +334,16 @@ export default function ComprehensiveRealEstateTaxClient() {
                                 label: '올해 부과된 주택분 재산세 본세',
                                 value: propertyTaxPaid,
                                 set: setPropertyTaxPaid,
-                                hint: '미입력 시 「지방세법」 세율로 추정합니다. 조례 가감조정 세율이나 재산세 세부담 상한이 적용됐다면 실제 고지액을 입력하세요.',
+                                hint:
+                                    '미입력 시 「지방세법」 세율로 추정합니다. 조례 가감조정 세율이나 재산세 세부담 상한이 적용됐다면 실제 고지액을 입력하세요.' +
+                                    jointBasisHint,
                             },
                             {
                                 id: 'prevYearTotalTax',
                                 label: '직전년도 총세액상당액 (재산세 + 종부세)',
                                 value: prevYearTotalTax,
                                 set: setPrevYearTotalTax,
-                                hint: '입력하면 세부담 상한 150%를 검토합니다. 미입력 시 상한을 적용하지 않습니다. (법 제10조)',
+                                hint: '입력하면 세부담 상한 150%를 검토합니다. 미입력 시 상한을 적용하지 않습니다. (법 제10조)' + jointBasisHint,
                             },
                         ].map(({ id, label, value, set, hint }) => (
                             <div key={id}>
@@ -426,23 +435,54 @@ export default function ComprehensiveRealEstateTaxClient() {
                         <div className="calc-card p-5">
                             <h3 className="mb-2 text-sm font-bold text-slate-700">공동명의 1주택자 특례 비교</h3>
                             <p className="mb-3 text-xs text-slate-500">
-                                특례를 신청하지 않으면 부부가 각각 9억원씩 공제받고, 신청하면 한 사람이 12억원 공제와
-                                세액공제를 받습니다. 아래는 <strong>세대 전체 부담액</strong> 기준 비교입니다.
+                                특례를 신청하지 않으면 부부가 각각 자기 지분에서 9억원씩 공제받고, 신청하면 한 사람이 주택
+                                전체에 대해 12억원 공제와 세액공제를 받습니다. 아래는 <strong>부부 두 사람의 부담액</strong>{' '}
+                                기준 비교입니다.
                             </p>
                             <ul className="space-y-2 text-sm">
-                                <li className="flex justify-between">
-                                    <span className="text-slate-600">특례 미신청 (부부 각자 과세 합계)</span>
-                                    <span className="font-bold tabular-nums text-slate-800">
-                                        {won(comparison.withoutSpecial * 2)}
+                                <li className="flex justify-between gap-3">
+                                    <span className="text-slate-600">특례 미신청 · 본인 (지분 {sharePercent(1 - comparison.spouseRatio)})</span>
+                                    <span className="tabular-nums text-slate-800">{won(comparison.self)}</span>
+                                </li>
+                                <li className="flex justify-between gap-3">
+                                    <span className="text-slate-600">특례 미신청 · 배우자 (지분 {sharePercent(comparison.spouseRatio)})</span>
+                                    <span className="tabular-nums text-slate-800">
+                                        {comparison.spouse === null ? '계산 불가' : won(comparison.spouse)}
                                     </span>
                                 </li>
-                                <li className="flex justify-between">
+                                <li className="flex justify-between gap-3 border-t border-slate-100 pt-2">
+                                    <span className="text-slate-600">특례 미신청 · 부부 합계</span>
+                                    <span className="font-bold tabular-nums text-slate-800">
+                                        {comparison.householdWithoutSpecial === null
+                                            ? '표시하지 않음'
+                                            : won(comparison.householdWithoutSpecial)}
+                                    </span>
+                                </li>
+                                <li className="flex justify-between gap-3">
                                     <span className="text-slate-600">특례 신청 (1세대 1주택자로 계산)</span>
                                     <span className="font-bold tabular-nums text-slate-800">{won(comparison.withSpecial)}</span>
                                 </li>
                             </ul>
+                            {comparison.spouseUnavailableReason && (
+                                <p className="mt-3 text-xs font-semibold text-orange-700">{comparison.spouseUnavailableReason}</p>
+                            )}
+                            {comparison.capUncheckedWithSpecial && (
+                                <p className="mt-3 text-xs font-semibold text-orange-700">
+                                    특례 신청 금액에는 세부담 상한을 반영하지 않았습니다. 입력한 직전년도 세액이 본인 지분
+                                    기준이어서 주택 전체 기준 계산에 쓸 수 없습니다.
+                                </p>
+                            )}
+                            {comparison.capUncheckedWithoutSpecial && (
+                                <p className="mt-3 text-xs font-semibold text-orange-700">
+                                    특례 미신청 금액에는 세부담 상한을 반영하지 않았습니다. 입력한 직전년도 세액이 특례 신청(주택
+                                    전체) 기준이어서 각자 지분 기준 계산에 쓸 수 없습니다.
+                                </p>
+                            )}
                             <p className="mt-3 text-xs text-slate-500">
-                                지분이 정확히 절반일 때의 단순 비교입니다. 지분이 다르면 배우자 몫을 따로 계산해 더하세요.
+                                {comparison.spouse !== null && '배우자 몫은 배우자 지분으로 따로 계산했습니다. '}
+                                {comparison.spousePropertyTaxPaid !== null &&
+                                    '입력한 재산세는 지분 비율로 환산해 본인·배우자·주택 전체 계산에 각각 썼습니다. '}
+                                특례 신청 금액은 입력한 나이·보유기간이 특례를 신청하는 납세의무자의 것일 때의 금액입니다.
                             </p>
                         </div>
                     )}

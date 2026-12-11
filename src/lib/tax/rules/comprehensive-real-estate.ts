@@ -33,6 +33,8 @@
  * - 2026-12-11: 공동명의 지분 과세(특례 미신청)에서 재산세 공정시장가액비율을 60%로 고정하던 것을 고쳤다.
  *   재산세의 1세대 1주택 여부를 종부세 판정과 따로 받아 비율(43·44·45% 또는 60%)을 정한다.
  *   재산세 추정액도 주택 전체에 세율을 적용한 뒤 지분만큼 나누도록 바꿨다.
+ * - 2026-12-11: 공동명의 특례 비교(compareJointOneHouseSpecial)를 추가했다. 화면이 본인 세액에 2를 곱해
+ *   세대 합계로 보여 주던 것을, 배우자 몫을 지분대로 따로 계산해 더하도록 바꿨다.
  */
 
 import {
@@ -449,7 +451,8 @@ export function calculateComprehensiveRealEstateTax(input: CretInput): CretResul
   const houseLevy = usesSpecialRate(singleHomeForPropertyTax, housePrice)
     ? propertySpecialTax(houseTaxBase)
     : propertyStandardTax(houseTaxBase);
-  const estimatedLevy = jointShare ? Math.floor(houseLevy * ratio) : houseLevy;
+  // 부동소수점 오차로 1원이 깎이지 않도록 소수 셋째 자리에서 반올림한 뒤 원 미만을 버린다.
+  const estimatedLevy = jointShare ? Math.floor(Math.round(houseLevy * ratio * 1000) / 1000) : houseLevy;
   const leviedPropertyTax = propertyTaxPaid ?? estimatedLevy;
 
   const rawCredit = denominator > 0 ? (leviedPropertyTax * numerator) / denominator : 0;
@@ -683,5 +686,154 @@ export function calculateComprehensiveRealEstateTax(input: CretInput): CretResul
     steps,
     notes,
     unsupported,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* 공동명의 1주택자 특례 비교                                           */
+/* ------------------------------------------------------------------ */
+
+export interface JointComparisonInput {
+  year?: number;
+  /** 지분을 나누기 전 주택 전체 공시가격 */
+  publishedPriceTotal: number;
+  /** 본인 지분율 (0 초과 1 이하) */
+  ownershipRatio: number;
+  age?: number | null;
+  holdingYears?: number | null;
+  /** 부과된 주택분 재산세 본세 — enteredForSpecial 에 따라 본인 지분 몫 또는 주택 전체 금액 */
+  propertyTaxPaid?: number | null;
+  /** 직전년도 총세액상당액 — enteredForSpecial 에 따라 본인 몫 또는 특례 기준 금액 */
+  prevYearTotalTax?: number | null;
+  /**
+   * 입력한 재산세·직전년도 세액이 어느 계산 기준인지.
+   * false(기본): 특례 미신청 — 본인 지분 기준. true: 특례 신청 — 주택 전체 기준.
+   */
+  enteredForSpecial?: boolean;
+  assumeLatestRules?: boolean;
+}
+
+export interface JointComparison {
+  /** 특례 미신청 — 본인 예상 납부액 */
+  self: number;
+  /** 배우자 지분율 (1 − 본인 지분율) */
+  spouseRatio: number;
+  /** 특례 미신청 — 배우자 예상 납부액. 계산할 수 없으면 null */
+  spouse: number | null;
+  /** 특례 미신청 — 부부 합계. 배우자 몫을 계산할 수 없으면 null */
+  householdWithoutSpecial: number | null;
+  /** 배우자 몫을 계산하지 못한 이유 */
+  spouseUnavailableReason: string | null;
+  /** 배우자 재산세로 쓴 금액 — 입력한 재산세를 지분 비율로 환산한 값. 추정에 맡겼으면 null */
+  spousePropertyTaxPaid: number | null;
+  /** 특례 신청 — 1세대 1주택자로 계산한 예상 납부액 (납세의무자 한 사람) */
+  withSpecial: number;
+  /** 특례 미신청 쪽에 세부담 상한을 반영하지 못했는지 (직전년도 세액이 특례 기준으로 입력된 경우) */
+  capUncheckedWithoutSpecial: boolean;
+  /** 특례 신청 쪽에 세부담 상한을 반영하지 못했는지 (직전년도 세액이 본인 지분 기준으로 입력된 경우) */
+  capUncheckedWithSpecial: boolean;
+}
+
+/**
+ * 부부 공동명의 1주택에서 특례를 신청하지 않은 경우(부부 각자 과세)와 신청한 경우를 비교한다.
+ *
+ * 특례 미신청의 세대 합계는 본인 세액의 2배가 아니다. 공제 9억원은 사람마다 따로 적용되므로
+ * 지분이 다르면 세액도 다르다. 배우자 몫은 배우자 지분으로 따로 계산해 더한다.
+ *
+ * 두 계산은 기준이 다르다. 특례 미신청은 각자 지분, 특례 신청은 주택 전체다. 그래서 입력값을 그대로
+ * 양쪽에 넣지 않는다.
+ * - 재산세: 공동소유 주택의 재산세는 지분대로 나뉘므로 지분 비율로 환산한다
+ *   (본인 몫 ↔ 주택 전체 ↔ 배우자 몫). 입력하지 않았으면 각 계산이 스스로 추정한다.
+ * - 직전년도 총세액상당액: 환산할 수 없다. 입력 기준과 같은 쪽 계산에만 쓰고, 다른 쪽은 세부담 상한을
+ *   검토하지 않은 채 그 사실을 알린다.
+ *   특례 미신청 기준으로 입력했고 지분이 같으면 배우자도 같은 금액으로 본다. 지분이 다르면 배우자의
+ *   금액을 알 수 없으므로, 배우자에게 세액이 나오는 경우에는 배우자 몫과 합계를 내지 않는다.
+ *
+ * 세대가 이 주택 한 채만 가진 경우에만 쓴다(특례 신청 요건). 계산할 수 없으면 null.
+ */
+export function compareJointOneHouseSpecial(input: JointComparisonInput): JointComparison | null {
+  const ratio = input.ownershipRatio;
+  if (typeof ratio !== "number" || !Number.isFinite(ratio) || ratio <= 0 || ratio > 1) return null;
+  const spouseRatio = Math.round((1 - ratio) * 1e8) / 1e8;
+  const sameShare = spouseRatio === ratio;
+  const forSpecial = input.enteredForSpecial === true;
+
+  // 부동소수점 오차로 1원이 깎이지 않도록 소수 셋째 자리에서 반올림한 뒤 원 미만을 버린다.
+  const scale = (amount: number, factor: number) => Math.floor(Math.round(amount * factor * 1000) / 1000);
+
+  const paid = input.propertyTaxPaid ?? null;
+  const prev = input.prevYearTotalTax ?? null;
+  const selfPaid = paid === null ? null : forSpecial ? scale(paid, ratio) : paid;
+  const wholePaid = paid === null ? null : forSpecial ? paid : scale(paid, 1 / ratio);
+  const spousePaid = paid === null ? null : forSpecial ? scale(paid, spouseRatio) : scale(paid, spouseRatio / ratio);
+  const prevForShare = forSpecial ? null : prev;
+  const prevForSpecial = forSpecial ? prev : null;
+
+  const common: CretInput = {
+    year: input.year,
+    publishedPriceTotal: input.publishedPriceTotal,
+    ownershipType: "spouseJoint",
+    houseCount: 1,
+    householdSingleHome: true,
+    assumeLatestRules: input.assumeLatestRules,
+  };
+
+  const self = calculateComprehensiveRealEstateTax({
+    ...common,
+    ownershipRatio: ratio,
+    applyJointOneHouseSpecial: false,
+    propertyTaxPaid: selfPaid,
+    prevYearTotalTax: prevForShare,
+  });
+  const special = calculateComprehensiveRealEstateTax({
+    ...common,
+    ownershipRatio: ratio,
+    applyJointOneHouseSpecial: true,
+    age: input.age,
+    holdingYears: input.holdingYears,
+    propertyTaxPaid: wholePaid,
+    prevYearTotalTax: prevForSpecial,
+  });
+  if (!self.ok || !special.ok) return null;
+
+  const base = {
+    self: self.totalPayable,
+    spouseRatio,
+    withSpecial: special.totalPayable,
+    capUncheckedWithoutSpecial: prev !== null && forSpecial,
+    capUncheckedWithSpecial: prev !== null && !forSpecial,
+  };
+
+  if (spouseRatio <= 0) {
+    return { ...base, spouse: 0, householdWithoutSpecial: self.totalPayable, spouseUnavailableReason: null, spousePropertyTaxPaid: null };
+  }
+
+  const spouse = calculateComprehensiveRealEstateTax({
+    ...common,
+    ownershipRatio: spouseRatio,
+    applyJointOneHouseSpecial: false,
+    propertyTaxPaid: spousePaid,
+    prevYearTotalTax: sameShare ? prevForShare : null,
+  });
+  if (!spouse.ok) return null;
+
+  // 지분이 다르고 본인의 직전년도 세액만 아는 경우: 배우자에게 세액이 나오면 세부담 상한을 판단할 수 없다.
+  if (!sameShare && prevForShare !== null && spouse.afterCredits > 0) {
+    return {
+      ...base,
+      spouse: null,
+      householdWithoutSpecial: null,
+      spouseUnavailableReason:
+        "배우자의 직전년도 총세액상당액을 알 수 없어 배우자 몫의 세부담 상한을 판단할 수 없습니다. 배우자 지분으로 따로 계산해 더하세요.",
+      spousePropertyTaxPaid: spousePaid,
+    };
+  }
+
+  return {
+    ...base,
+    spouse: spouse.totalPayable,
+    householdWithoutSpecial: self.totalPayable + spouse.totalPayable,
+    spouseUnavailableReason: null,
+    spousePropertyTaxPaid: spousePaid,
   };
 }

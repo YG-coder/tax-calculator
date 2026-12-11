@@ -11,6 +11,7 @@ import {
   RURAL_TAX_RATE,
   TAX_BURDEN_CAP_RATE,
   calculateComprehensiveRealEstateTax,
+  compareJointOneHouseSpecial,
   cretRateTable,
   cretTaxByTable,
   lookupCreditPercent,
@@ -594,5 +595,132 @@ describe("연도 관리와 입력 검증", () => {
     assert.equal(r.unsupported.some((u) => u.includes("법인")), true);
     assert.equal(r.unsupported.some((u) => u.includes("토지")), true);
     assert.equal(r.unsupported.some((u) => u.includes("합산배제")), true);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* 공동명의 1주택자 특례 비교 — 배우자 몫은 지분대로 따로 계산            */
+/* ------------------------------------------------------------------ */
+
+/*
+ * 예전 화면은 본인 세액에 2를 곱해 세대 합계로 보여 줬다. 지분이 다르면 틀린다.
+ * 기대값은 본인·배우자를 각각 손계산해 더한 값이다. 금액은 모두 가상이다.
+ */
+describe("공동명의 특례 비교", () => {
+  const cmp = (input: Parameters<typeof compareJointOneHouseSpecial>[0]) => {
+    const r = compareJointOneHouseSpecial(input);
+    assert.ok(r);
+    return r;
+  };
+
+  it("지분이 절반이면 부부 합계는 한 사람 세액의 2배", () => {
+    const r = cmp({ publishedPriceTotal: 2_000_000_000, ownershipRatio: 0.5 });
+    // 한 사람: 산출세액 162,924 → 종부세 162,920 + 농특세 32,580 = 195,500
+    assert.equal(r.self, 195_500);
+    assert.equal(r.spouse, 195_500);
+    assert.equal(r.householdWithoutSpecial, 391_000);
+    // 특례: 산출세액 1,896,000 + 농특세 379,200
+    assert.equal(r.withSpecial, 2_275_200);
+  });
+
+  it("20억 · 지분 80:20 — 배우자 몫은 0원이고 합계는 본인 세액과 같다", () => {
+    const r = cmp({ publishedPriceTotal: 2_000_000_000, ownershipRatio: 0.8 });
+    // 본인 16억: (16억 − 9억) × 60% = 4.2억 → 150만 + 1.2억 × 0.7% = 2,340,000
+    // 분자 4.2억 × 45% × 0.4% = 756,000 · 분모 7.2억 → 2,250,000 · 재산세 2,970,000 × 80% = 2,376,000
+    // 공제 2,376,000 × 756,000 ÷ 2,250,000 = 798,336 → 산출세액 1,541,664
+    // 종부세 1,541,660 + 농특세 308,330 = 1,849,990
+    assert.equal(r.self, 1_849_990);
+    // 배우자 4억은 공제 9억 이하
+    assert.equal(r.spouseRatio, 0.2);
+    assert.equal(r.spouse, 0);
+    assert.equal(r.householdWithoutSpecial, 1_849_990);
+    // 본인 세액의 2배(3,699,980)가 아니다
+    assert.notEqual(r.householdWithoutSpecial, r.self * 2);
+  });
+
+  it("30억 · 지분 60:40 — 두 사람 모두 세액이 나오면 각각 계산해 더한다", () => {
+    const r = cmp({ publishedPriceTotal: 3_000_000_000, ownershipRatio: 0.6 });
+    // 주택 전체 재산세: 30억 × 45% = 13.5억 → 570,000 + 10.5억 × 0.4% = 4,770,000
+    // 본인 18억: 과세표준 5.4억 → 3,180,000 · 분자 972,000 · 분모 8.1억 → 2,610,000 · 재산세 2,862,000
+    //   공제 2,862,000 × 972,000 ÷ 2,610,000 = 1,065,848.27… → 1,065,848 · 산출세액 2,114,152
+    //   종부세 2,114,150 + 농특세 422,830 = 2,536,980
+    assert.equal(r.self, 2_536_980);
+    // 배우자 12억: 과세표준 1.8억 → 900,000 · 분자 324,000 · 분모 5.4억 → 1,530,000 · 재산세 1,908,000
+    //   공제 1,908,000 × 324,000 ÷ 1,530,000 = 404,047.05… → 404,047 · 산출세액 495,953
+    //   종부세 495,950 + 농특세 99,190 = 595,140
+    assert.equal(r.spouse, 595_140);
+    assert.equal(r.householdWithoutSpecial, 3_132_120);
+    assert.notEqual(r.householdWithoutSpecial, r.self * 2);
+  });
+
+  it("본인 재산세를 입력하면 배우자 재산세는 지분 비율로 환산한다", () => {
+    const r = cmp({ publishedPriceTotal: 3_000_000_000, ownershipRatio: 0.6, propertyTaxPaid: 2_800_000 });
+    // 2,800,000 × 40 ÷ 60 = 1,866,666.66… → 1,866,666
+    assert.equal(r.spousePropertyTaxPaid, 1_866_666);
+    // 본인: 2,800,000 × 972,000 ÷ 2,610,000 = 1,042,758.62… → 1,042,758 · 산출세액 2,137,242
+    //   종부세 2,137,240 + 농특세 427,440 = 2,564,680
+    assert.equal(r.self, 2_564_680);
+    // 배우자: 1,866,666 × 324,000 ÷ 1,530,000 = 395,293.97… → 395,293 · 산출세액 504,707
+    //   종부세 504,700 + 농특세 100,940 = 605,640
+    assert.equal(r.spouse, 605_640);
+    assert.equal(r.householdWithoutSpecial, 3_170_320);
+  });
+
+  it("지분이 다르고 직전년도 세액을 입력했는데 배우자에게 세액이 나오면 합계를 내지 않는다", () => {
+    const r = cmp({ publishedPriceTotal: 3_000_000_000, ownershipRatio: 0.6, prevYearTotalTax: 3_000_000 });
+    assert.equal(r.spouse, null);
+    assert.equal(r.householdWithoutSpecial, null);
+    assert.ok(r.spouseUnavailableReason);
+  });
+
+  it("배우자 몫이 0원이면 직전년도 세액을 입력해도 합계를 낸다", () => {
+    const r = cmp({ publishedPriceTotal: 2_000_000_000, ownershipRatio: 0.8, prevYearTotalTax: 9_000_000 });
+    assert.equal(r.spouse, 0);
+    assert.equal(r.householdWithoutSpecial, r.self);
+  });
+
+  it("지분이 같으면 직전년도 세액도 같다고 보고 상한을 똑같이 적용한다", () => {
+    // 한 사람: 재산세 1,485,000 + 종부세 162,924 = 1,647,924 · 직전년도 1,000,000 × 150% = 1,500,000
+    // 초과 147,924 → 종부세 15,000 + 농특세 3,000 = 18,000
+    const r = cmp({ publishedPriceTotal: 2_000_000_000, ownershipRatio: 0.5, prevYearTotalTax: 1_000_000 });
+    assert.equal(r.self, 18_000);
+    assert.equal(r.spouse, 18_000);
+    assert.equal(r.householdWithoutSpecial, 36_000);
+  });
+
+  it("본인 지분 기준으로 입력한 값은 특례 신청 계산에 그대로 쓰지 않는다", () => {
+    const r = cmp({ publishedPriceTotal: 3_000_000_000, ownershipRatio: 0.6, propertyTaxPaid: 2_862_000, prevYearTotalTax: 3_000_000 });
+    // 특례 신청: 재산세는 주택 전체로 환산 2,862,000 ÷ 60% = 4,770,000, 세부담 상한은 검토하지 않는다.
+    // (30억 − 12억) × 60% = 10.8억 → 360만 + 4.8억 × 1.0% = 8,400,000
+    // 분자 10.8억 × 45% × 0.4% = 1,944,000 · 분모 13.5억 → 4,770,000 · 공제 1,944,000
+    // 산출세액 6,456,000 + 농특세 1,291,200 = 7,747,200
+    assert.equal(r.withSpecial, 7_747_200);
+    assert.equal(r.capUncheckedWithSpecial, true);
+    assert.equal(r.capUncheckedWithoutSpecial, false);
+  });
+
+  it("특례 기준으로 입력한 값은 지분 비율로 나눠 특례 미신청 계산에 쓴다", () => {
+    const r = cmp({
+      publishedPriceTotal: 3_000_000_000,
+      ownershipRatio: 0.6,
+      propertyTaxPaid: 4_770_000,
+      prevYearTotalTax: 5_000_000,
+      enteredForSpecial: true,
+    });
+    // 재산세 4,770,000 → 본인 2,862,000 · 배우자 1,908,000 (재산세 미입력 추정과 같은 금액)
+    assert.equal(r.spousePropertyTaxPaid, 1_908_000);
+    assert.equal(r.self, 2_536_980);
+    assert.equal(r.spouse, 595_140);
+    assert.equal(r.householdWithoutSpecial, 3_132_120);
+    assert.equal(r.capUncheckedWithoutSpecial, true);
+    assert.equal(r.capUncheckedWithSpecial, false);
+    // 특례 신청: 재산세 4,770,000 + 종부세 6,456,000 = 11,226,000 · 상한 5,000,000 × 150% = 7,500,000
+    // 초과 3,726,000 → 종부세 2,730,000 + 농특세 546,000 = 3,276,000
+    assert.equal(r.withSpecial, 3_276_000);
+  });
+
+  it("지분율이 잘못되면 비교하지 않는다", () => {
+    assert.equal(compareJointOneHouseSpecial({ publishedPriceTotal: 2_000_000_000, ownershipRatio: 0 }), null);
+    assert.equal(compareJointOneHouseSpecial({ publishedPriceTotal: 2_000_000_000, ownershipRatio: 1.2 }), null);
   });
 });

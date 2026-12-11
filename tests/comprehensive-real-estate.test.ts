@@ -7,6 +7,7 @@ import {
   CRET_FAIR_MARKET_RATIO,
   HOLDING_CREDIT_TABLE,
   LAST_VERIFIED_CRET_YEAR,
+  PROPERTY_TAX_CREDIT_NUMERATOR_PERMILLE,
   RURAL_TAX_RATE,
   TAX_BURDEN_CAP_RATE,
   calculateComprehensiveRealEstateTax,
@@ -16,6 +17,7 @@ import {
   type CretInput,
   type CretSuccess,
 } from "../src/lib/tax/rules/comprehensive-real-estate.ts";
+import { propertyStandardTax } from "../src/lib/tax/rules/property-tax.ts";
 
 const ok = (input: CretInput): CretSuccess => {
   const r = calculateComprehensiveRealEstateTax(input);
@@ -115,28 +117,38 @@ describe("기본공제와 과세표준", () => {
 /* ------------------------------------------------------------------ */
 
 describe("재산세 중복분 공제", () => {
+  /*
+   * 계산식 — 시행규칙 별지 제35호서식 ⑩ = ⑦ × ⑧ ÷ ⑨
+   *   분자 ⑧ = 종부세 과세표준 × 재산세 공정시장가액비율 × 0.4% (누진공제 없음)
+   *   분모 ⑨ = (공시가격 × 재산세 공정시장가액비율)에 재산세 누진세율 적용
+   * 아래 기대값은 모두 이 식으로 손계산한 값이다.
+   */
+
   it("1세대 1주택 20억 주택의 공제액", () => {
     const r = ok(base);
     // 재산세 공정시장가액비율 45% (1세대 1주택, 6억 초과)
     assert.equal(r.propertyTaxCredit.fmvRatio, 0.45);
     assert.equal(r.propertyTaxCredit.propertyTaxBase, 900_000_000);
-    // 분모: 표준세율(9억) = 570,000 + 6억 × 0.4% = 2,970,000
+    // 분모: 9억에 누진세율 = 570,000 + 6억 × 0.4% = 2,970,000
     assert.equal(r.propertyTaxCredit.denominator, 2_970_000);
-    // 분자: 표준세율(4.8억 × 45% = 2.16억) = 195,000 + 6,600만 × 0.25% = 360,000
-    assert.equal(r.propertyTaxCredit.numerator, 360_000);
-    assert.equal(r.propertyTaxCredit.amount, 360_000);
+    // 분자: 과세표준 4.8억 × 45% × 0.4% = 864,000
+    assert.equal(r.propertyTaxCredit.numerator, 864_000);
+    // 재산세 추정액이 분모와 같으므로 공제액 = 분자
+    assert.equal(r.propertyTaxCredit.amount, 864_000);
     assert.equal(r.grossTax, 2_760_000);
-    assert.equal(r.calculatedTax, 2_400_000);
+    assert.equal(r.calculatedTax, 1_896_000);
   });
 
   it("1세대 1주택이 아니면 재산세 공정시장가액비율이 60%다", () => {
     const r = ok({ ...base, isOneHouseOneHousehold: false, houseCount: 2 });
     assert.equal(r.propertyTaxCredit.fmvRatio, 0.6);
     assert.equal(r.propertyTaxCredit.propertyTaxBase, 1_200_000_000);
+    // 분모: 12억에 누진세율 = 570,000 + 9억 × 0.4% = 4,170,000
     assert.equal(r.propertyTaxCredit.denominator, 4_170_000);
-    assert.equal(r.propertyTaxCredit.numerator, 954_000);
+    // 분자: 과세표준 6.6억 × 60% × 0.4% = 1,584,000
+    assert.equal(r.propertyTaxCredit.numerator, 1_584_000);
     assert.equal(r.grossTax, 4_200_000);
-    assert.equal(r.calculatedTax, 3_246_000);
+    assert.equal(r.calculatedTax, 2_616_000);
   });
 
   it("실제 재산세를 입력하면 그 금액으로 안분한다", () => {
@@ -144,7 +156,8 @@ describe("재산세 중복분 공제", () => {
     const given = ok({ ...base, propertyTaxPaid: 1_485_000 }); // 추정치의 절반
     assert.equal(estimated.propertyTaxCredit.estimated, true);
     assert.equal(given.propertyTaxCredit.estimated, false);
-    assert.equal(given.propertyTaxCredit.amount, 180_000);
+    // 1,485,000 × 864,000 ÷ 2,970,000 = 432,000
+    assert.equal(given.propertyTaxCredit.amount, 432_000);
   });
 
   it("공제액은 세율 적용액을 넘지 않는다", () => {
@@ -155,6 +168,141 @@ describe("재산세 중복분 공제", () => {
 
   it("재산세를 입력하지 않으면 추정 안내가 붙는다", () => {
     assert.equal(ok(base).notes.some((n) => n.includes("실제 재산세 본세를 입력")), true);
+  });
+
+  it("분자 세율 0.4%는 재산세 표준세율표의 최고 구간 세율과 같다", () => {
+    // 3억원 초과 구간에서 과세표준 100만원이 늘 때 늘어나는 세액 = 4,000원
+    const marginal = propertyStandardTax(301_000_000) - propertyStandardTax(300_000_000);
+    assert.equal(marginal, 4_000);
+    assert.equal(PROPERTY_TAX_CREDIT_NUMERATOR_PERMILLE, 4);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* 재산세 중복분 공제 — 분자 산식 회귀 검사                               */
+/* ------------------------------------------------------------------ */
+
+/*
+ * 2026-12-11 이전에는 분자에도 재산세 누진세율을 적용했다. 재산세가 0원이거나 추정값뿐인 사례는
+ * 그 오류를 가려내지 못하므로, 재산세가 실제로 부과됐고 두 산식의 결과가 달라지는 가상 사례를 둔다.
+ * 금액은 모두 지어낸 것이고, 기대값은 서식 ⑧·⑨ 산식으로 손계산했다.
+ */
+describe("재산세 중복분 공제 — 분자에는 누진세율을 적용하지 않는다", () => {
+  it("1세대 1주택 17.5억 · 재산세 2,131,400원 — 단계별 금액", () => {
+    const r = ok({
+      ...base,
+      publishedPriceTotal: 1_750_000_000,
+      age: 62,
+      holdingYears: 11,
+      propertyTaxPaid: 2_131_400,
+      prevYearTotalTax: 2_400_000,
+    });
+    // (17.5억 − 12억) × 60% = 3.3억
+    assert.equal(r.taxBase, 330_000_000);
+    // 150만 + 3천만 × 0.7% = 1,710,000
+    assert.equal(r.grossTax, 1_710_000);
+    assert.equal(r.propertyTaxCredit.fmvRatio, 0.45);
+    // 분자: 3.3억 × 45% × 0.4% = 594,000
+    assert.equal(r.propertyTaxCredit.numerator, 594_000);
+    // 분모: 17.5억 × 45% = 7.875억 → 570,000 + 4.875억 × 0.4% = 2,520,000
+    assert.equal(r.propertyTaxCredit.denominator, 2_520_000);
+    assert.equal(r.propertyTaxCredit.leviedPropertyTax, 2_131_400);
+    // 2,131,400 × 594,000 ÷ 2,520,000 = 502,401.42… → 502,401
+    assert.equal(r.propertyTaxCredit.amount, 502_401);
+    assert.equal(r.calculatedTax, 1_207_599);
+    // 연령 20% + 보유 40% = 60% → 1,207,599 × 60% = 724,559.4 → 724,559
+    assert.equal(r.taxCredits.appliedPercent, 60);
+    assert.equal(r.taxCredits.amount, 724_559);
+    assert.equal(r.afterCredits, 483_040);
+    // 재산세 2,131,400 + 종부세 483,040 = 2,614,440 ≤ 2,400,000 × 150% = 3,600,000
+    assert.equal(r.burdenCap.applied, false);
+    assert.equal(r.comprehensiveTax, 483_040);
+    // 483,040 × 20% = 96,608 → 96,600
+    assert.equal(r.ruralTax, 96_600);
+    assert.equal(r.totalPayable, 579_640);
+  });
+
+  it("분자에 누진세율을 적용한 값(192,750원)과 다르다", () => {
+    const r = ok({ ...base, publishedPriceTotal: 1_750_000_000, propertyTaxPaid: 2_131_400 });
+    // 예전 산식: 3.3억 × 45% = 1.485억에 누진세율 = 60,000 + 8,850만 × 0.15% = 192,750
+    const progressive = propertyStandardTax(330_000_000 * 0.45);
+    assert.equal(Math.round(progressive), 192_750);
+    assert.notEqual(r.propertyTaxCredit.numerator, Math.round(progressive));
+    // 예전 산식의 공제액은 2,131,400 × 192,750 ÷ 2,520,000 = 163,026원이었다
+    assert.notEqual(r.propertyTaxCredit.amount, 163_026);
+    assert.equal(r.propertyTaxCredit.amount, 502_401);
+  });
+
+  it("일반 소유자 2주택 합산 14.3억 · 재산세 2,345,600원 — 비율 60%로 계산한다", () => {
+    const r = ok({
+      ...base,
+      publishedPriceTotal: 1_430_000_000,
+      isOneHouseOneHousehold: false,
+      houseCount: 2,
+      propertyTaxPaid: 2_345_600,
+    });
+    // (14.3억 − 9억) × 60% = 3.18억
+    assert.equal(r.taxBase, 318_000_000);
+    // 150만 + 1,800만 × 0.7% = 1,626,000
+    assert.equal(r.grossTax, 1_626_000);
+    assert.equal(r.propertyTaxCredit.fmvRatio, 0.6);
+    // 분자: 3.18억 × 60% × 0.4% = 763,200
+    assert.equal(r.propertyTaxCredit.numerator, 763_200);
+    // 분모: 14.3억 × 60% = 8.58억 → 570,000 + 5.58억 × 0.4% = 2,802,000
+    assert.equal(r.propertyTaxCredit.denominator, 2_802_000);
+    // 2,345,600 × 763,200 ÷ 2,802,000 = 638,887.19… → 638,887
+    assert.equal(r.propertyTaxCredit.amount, 638_887);
+    assert.equal(r.calculatedTax, 987_113);
+  });
+
+  it("공동명의 지분 과세에도 같은 분자 산식을 쓴다", () => {
+    const r = ok({
+      ...base,
+      publishedPriceTotal: 2_300_000_000,
+      ownershipType: "spouseJoint",
+      ownershipRatio: 0.5,
+      isOneHouseOneHousehold: false,
+      propertyTaxPaid: 1_900_000,
+    });
+    // 23억 × 50% = 11.5억, (11.5억 − 9억) × 60% = 1.5억
+    assert.equal(r.publishedPrice, 1_150_000_000);
+    assert.equal(r.taxBase, 150_000_000);
+    assert.equal(r.grossTax, 750_000);
+    // 이 경로는 재산세 공정시장가액비율을 60%로 둔다.
+    assert.equal(r.propertyTaxCredit.fmvRatio, 0.6);
+    // 분자: 1.5억 × 60% × 0.4% = 360,000
+    assert.equal(r.propertyTaxCredit.numerator, 360_000);
+    // 분모: 11.5억 × 60% = 6.9억 → 570,000 + 3.9억 × 0.4% = 2,130,000
+    assert.equal(r.propertyTaxCredit.denominator, 2_130_000);
+    // 1,900,000 × 360,000 ÷ 2,130,000 = 321,126.76… → 321,126
+    assert.equal(r.propertyTaxCredit.amount, 321_126);
+    assert.equal(r.calculatedTax, 428_874);
+  });
+
+  it("공동명의 1주택자 특례에는 1세대 1주택 비율 45%를 쓴다", () => {
+    const r = ok({
+      ...base,
+      publishedPriceTotal: 1_750_000_000,
+      ownershipType: "spouseJoint",
+      ownershipRatio: 0.5,
+      isOneHouseOneHousehold: false,
+      applyJointOneHouseSpecial: true,
+      propertyTaxPaid: 2_131_400,
+    });
+    assert.equal(r.propertyTaxCredit.fmvRatio, 0.45);
+    assert.equal(r.propertyTaxCredit.numerator, 594_000);
+    assert.equal(r.propertyTaxCredit.denominator, 2_520_000);
+    assert.equal(r.propertyTaxCredit.amount, 502_401);
+  });
+
+  it("계산 과정에 분자·분모와 적용 비율이 표시된다", () => {
+    const r = ok({ ...base, publishedPriceTotal: 1_750_000_000, propertyTaxPaid: 2_131_400 });
+    const step = r.steps.find((s) => s.label.includes("재산세"));
+    assert.ok(step);
+    assert.ok(step.expression.includes("분자 594,000원"));
+    assert.ok(step.expression.includes("분모 2,520,000원"));
+    assert.ok(step.expression.includes("45% × 0.4%"));
+    assert.equal(step.value, "−502,401원");
   });
 });
 
@@ -189,8 +337,9 @@ describe("고령자·장기보유 세액공제", () => {
     assert.equal(r.taxCredits.holdingPercent, 40);
     assert.equal(r.taxCredits.appliedPercent, 70);
     assert.equal(r.taxCredits.capped, false);
-    assert.equal(r.taxCredits.amount, 1_680_000);
-    assert.equal(r.afterCredits, 720_000);
+    // 산출세액 1,896,000 × 70% = 1,327,200
+    assert.equal(r.taxCredits.amount, 1_327_200);
+    assert.equal(r.afterCredits, 568_800);
   });
 
   it("합계가 80%를 넘으면 80%로 제한된다", () => {
@@ -199,8 +348,9 @@ describe("고령자·장기보유 세액공제", () => {
     assert.equal(r.taxCredits.holdingPercent, 50);
     assert.equal(r.taxCredits.appliedPercent, 80);
     assert.equal(r.taxCredits.capped, true);
-    assert.equal(r.taxCredits.amount, 1_920_000);
-    assert.equal(r.afterCredits, 480_000);
+    // 산출세액 1,896,000 × 80% = 1,516,800
+    assert.equal(r.taxCredits.amount, 1_516_800);
+    assert.equal(r.afterCredits, 379_200);
   });
 
   it("1세대 1주택자가 아니면 세액공제가 없다", () => {
@@ -235,7 +385,9 @@ describe("공동명의 처리", () => {
     assert.equal(r.taxBase, 60_000_000);
     assert.equal(r.grossTax, 300_000);
     assert.equal(r.treatedAsOneHouse, false);
-    assert.equal(r.calculatedTax, 264_000);
+    // 분자: 6천만 × 60% × 0.4% = 144,000 · 재산세 추정액이 분모와 같으므로 공제액 = 분자
+    assert.equal(r.propertyTaxCredit.numerator, 144_000);
+    assert.equal(r.calculatedTax, 156_000);
   });
 
   it("특례를 신청하면 주택 전체를 1세대 1주택자로 계산한다", () => {
@@ -244,7 +396,7 @@ describe("공동명의 처리", () => {
     assert.equal(r.publishedPrice, 2_000_000_000);
     assert.equal(r.basicDeduction, BASIC_DEDUCTION_ONE_HOUSE);
     assert.equal(r.taxCredits.appliedPercent, 80);
-    assert.equal(r.afterCredits, 480_000);
+    assert.equal(r.afterCredits, 379_200);
   });
 
   it("특례 신청 여부를 비교할 수 있게 안내한다", () => {
@@ -280,21 +432,21 @@ describe("세부담 상한", () => {
   });
 
   it("직전년도 총세액의 150%를 넘으면 초과분을 제외한다", () => {
-    // 당해 총세액상당액 = 재산세 2,970,000 + 종부세 720,000 = 3,690,000
-    // 직전년도 2,000,000 × 150% = 3,000,000 → 초과 690,000
+    // 당해 총세액상당액 = 재산세 2,970,000 + 종부세 568,800 = 3,538,800
+    // 직전년도 2,000,000 × 150% = 3,000,000 → 초과 538,800
     const r = ok({ ...base, age: 65, holdingYears: 12, prevYearTotalTax: 2_000_000 });
     assert.equal(r.burdenCap.checked, true);
     assert.equal(r.burdenCap.limit, 3_000_000);
-    assert.equal(r.burdenCap.currentTotal, 3_690_000);
+    assert.equal(r.burdenCap.currentTotal, 3_538_800);
     assert.equal(r.burdenCap.applied, true);
-    assert.equal(r.burdenCap.excluded, 690_000);
+    assert.equal(r.burdenCap.excluded, 538_800);
     assert.equal(r.comprehensiveTax, 30_000);
   });
 
   it("상한에 걸리지 않으면 그대로 부과된다", () => {
     const r = ok({ ...base, age: 65, holdingYears: 12, prevYearTotalTax: 10_000_000 });
     assert.equal(r.burdenCap.applied, false);
-    assert.equal(r.comprehensiveTax, 720_000);
+    assert.equal(r.comprehensiveTax, 568_800);
   });
 
   it("상한 초과분은 종합부동산세액을 넘어 차감되지 않는다", () => {
@@ -316,9 +468,10 @@ describe("농어촌특별세와 최종 납부액", () => {
   it("농어촌특별세는 종합부동산세의 20%다", () => {
     const r = ok({ ...base, age: 65, holdingYears: 12 });
     assert.equal(RURAL_TAX_RATE, 0.2);
-    assert.equal(r.comprehensiveTax, 720_000);
-    assert.equal(r.ruralTax, 144_000);
-    assert.equal(r.totalPayable, 864_000);
+    assert.equal(r.comprehensiveTax, 568_800);
+    // 568,800 × 20% = 113,760
+    assert.equal(r.ruralTax, 113_760);
+    assert.equal(r.totalPayable, 682_560);
   });
 
   it("종합부동산세가 0이면 농어촌특별세도 0이다", () => {

@@ -146,7 +146,7 @@ export const CALCULATOR_META: Record<CalculatorSlug, ContentMeta> = {
         noticePayment: { link: { label: `${NOTICE_LABEL} · 위택스`, site: 'wetax' }, seoul: SEOUL_ETAX_LINK },
     },
     'comprehensive-real-estate-tax-calculator': {
-        lastReviewed: '2026-09-01',
+        lastReviewed: '2026-12-11',
         appliesTo:
             '2026년 개인 주택분 기준 · 기본공제(1세대 1주택자 12억원 / 그 밖 9억원)·공정시장가액비율 60%·구간별 세율·재산세 중복분 공제·고령자 및 장기보유 세액공제·세부담 상한·농어촌특별세 반영 · 법인·토지분·합산배제 미지원',
         sources: [
@@ -157,6 +157,10 @@ export const CALCULATOR_META: Record<CalculatorSlug, ContentMeta> = {
             { label: '종합부동산세법 제16조(부과·징수 등)', url: law('종합부동산세법', '제16조') },
             { label: '종합부동산세법 시행령 제2조의4(공정시장가액비율)', url: law('종합부동산세법 시행령', '제2조의4') },
             { label: '종합부동산세법 시행령 제4조의3(공제되는 재산세액의 계산)', url: law('종합부동산세법 시행령', '제4조의3') },
+            {
+                label: '종합부동산세법 시행규칙 별지 제35호서식(공제할 재산세액 계산식 ⑧·⑨)',
+                url: law('종합부동산세법 시행규칙'),
+            },
             { label: '농어촌특별세법 제5조(과세표준과 세율)', url: law('농어촌특별세법', '제5조') },
             { label: '지방세법 시행령 제109조(공정시장가액비율)', url: law('지방세법 시행령', '제109조') },
         ],

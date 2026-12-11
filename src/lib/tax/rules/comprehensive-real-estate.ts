@@ -13,9 +13,20 @@
  * - 「종합부동산세법 시행령」 [시행 2026. 2. 27.] [대통령령 제36132호, 2026. 2. 27., 일부개정]
  *   · 제2조의4 제1항 — 주택분 공정시장가액비율 100분의 60
  *   · 제4조의3 제1항 — 주택분 종합부동산세액에서 공제되는 재산세액의 계산식
+ * - 「종합부동산세법 시행규칙」 별지 제35호서식(세부담 상한 초과세액 계산명세서) <개정 2025. 3. 21.>
+ *   (2026-12-11 국가법령정보센터 서식 원문 확인)
+ *   · 작성방법 ⑧ — 계산식의 분자. 주택은
+ *     (감면 후 공시가격 − 공제금액) × 종부세 공정시장가액비율 × 재산세 공정시장가액비율 × 0.4%
+ *   · 작성방법 ⑨ — 계산식의 분모. (감면 후 공시가격 × 재산세 공정시장가액비율) × 세율 − 누진공제액
+ *   · ⑩ 공제할 재산세액 = ⑦ 재산세 부과세액 × ⑧ ÷ ⑨
  * - 「농어촌특별세법」 제5조 제1항 제8호 — 종합부동산세액의 100분의 20
  *
- * 최근 점검일: 2026-09-01
+ * 최근 점검일: 2026-12-11
+ *
+ * 변경 이력
+ * - 2026-12-11: 재산세 중복분 공제 계산식의 분자를 고쳤다. 분자에도 재산세 누진세율을 적용해
+ *   공제액이 실제 고지보다 작게, 납부 예상액이 크게 나오고 있었다. 분자는 누진공제 없이 0.4%를 곱한다.
+ *   (docs/2026-12-11-cret-property-tax-credit.md)
  */
 
 import {
@@ -26,7 +37,7 @@ import {
 } from "./property-tax.ts";
 
 export const CRET_TAX_YEAR = 2026;
-export const CRET_LAST_REVIEWED = "2026-09-01";
+export const CRET_LAST_REVIEWED = "2026-12-11";
 
 /** 세율·공제표를 법령 원문으로 확인한 마지막 과세연도 */
 export const LAST_VERIFIED_CRET_YEAR = 2026;
@@ -43,6 +54,17 @@ export const TAX_CREDIT_CAP = 0.8;
 
 /** 「종합부동산세법」 제10조 — 세부담 상한 */
 export const TAX_BURDEN_CAP_RATE = 1.5;
+
+/**
+ * 재산세 중복분 공제 계산식의 분자에 곱하는 세율 (1천분율)
+ * — 「종합부동산세법 시행규칙」 별지 제35호서식 작성방법 ⑧, 주택 0.4%.
+ *
+ * 분모(⑨)와 달리 분자에는 재산세 누진세율표를 다시 적용하지 않고 누진공제액도 빼지 않는다.
+ * 종부세 과세표준은 공제금액을 넘는 윗부분이어서, 재산세 표준세율의 맨 위 구간
+ * (과세표준 3억원 초과, 1천분의 4)에 놓이는 금액이기 때문이다.
+ * 이 값이 재산세 표준세율표의 최고 구간 세율과 같은지는 테스트가 확인한다.
+ */
+export const PROPERTY_TAX_CREDIT_NUMERATOR_PERMILLE = 4;
 
 /** 「농어촌특별세법」 제5조 제1항 제8호 */
 export const RURAL_TAX_RATE = 0.2;
@@ -217,9 +239,9 @@ export interface CretSuccess {
     leviedPropertyTax: number;
     /** 추정값인지 */
     estimated: boolean;
-    /** 계산식의 분자 — 종부세 과세표준 × 재산세 공정시장가액비율에 표준세율 적용 */
+    /** 계산식의 분자 — 종부세 과세표준 × 재산세 공정시장가액비율 × 0.4% (누진공제 없음) */
     numerator: number;
-    /** 계산식의 분모 — 주택 합산 재산세 표준세율 상당액 */
+    /** 계산식의 분모 — 주택 합산 공시가격 × 재산세 공정시장가액비율에 재산세 누진세율을 적용한 세액 */
     denominator: number;
     amount: number;
   };
@@ -378,14 +400,21 @@ export function calculateComprehensiveRealEstateTax(input: CretInput): CretResul
   /*
    * ④ 재산세 중복분 공제 — 법 제9조 제3항, 영 제4조의3 제1항
    *
-   *  공제액 = 주택분 재산세로 부과된 세액의 합계액
-   *           × [ (종부세 과세표준 × 재산세 공정시장가액비율) 에 재산세 표준세율을 적용한 세액 ]
-   *           ÷ [ 주택을 합산하여 재산세 표준세율로 계산한 재산세 상당액 ]
+   *  공제액 = 주택분 재산세로 부과된 세액의 합계액 × 분자 ÷ 분모   (시행규칙 별지 제35호서식 ⑦ × ⑧ ÷ ⑨)
+   *
+   *  분자(⑧) = 종부세 과세표준 × 재산세 공정시장가액비율 × 0.4%
+   *            — 누진세율표를 다시 적용하지 않고 누진공제액도 빼지 않는다.
+   *  분모(⑨) = (공시가격 합계 × 재산세 공정시장가액비율) 에 재산세 누진세율을 적용한 세액
+   *
+   *  재산세 공정시장가액비율은 고정값이 아니다. 1세대 1주택 특례(43·44·45%)인지 원칙(60%)인지를
+   *  propertyFairMarketRatio 가 정하고, 분자와 분모에 같은 비율을 쓴다.
+   *  분자는 원 단위 미만이 생기지 않도록 정수(백분율·천분율)로 계산한다.
    */
   const propertyFmv = propertyFairMarketRatio(treatedAsOneHouse, publishedPrice);
+  const propertyFmvPercent = Math.round(propertyFmv * 100);
   const propertyTaxBase = publishedPrice * propertyFmv;
   const denominator = propertyStandardTax(propertyTaxBase);
-  const numerator = propertyStandardTax(taxBase * propertyFmv);
+  const numerator = (taxBase * propertyFmvPercent * PROPERTY_TAX_CREDIT_NUMERATOR_PERMILLE) / 100_000;
 
   const estimatedLevy = usesSpecialRate(treatedAsOneHouse, publishedPrice)
     ? propertySpecialTax(propertyTaxBase)
@@ -468,7 +497,9 @@ export function calculateComprehensiveRealEstateTax(input: CretInput): CretResul
     {
       label: "⑤ 재산세 중복분 공제",
       expression:
-        `재산세 부과세액 ${won(leviedPropertyTax)} × ${won(numerator)} ÷ ${won(denominator)} (영 제4조의3 제1항)` +
+        `재산세 부과세액 ${won(leviedPropertyTax)} × 분자 ${won(numerator)} ÷ 분모 ${won(denominator)}` +
+        ` · 분자 = 과세표준 × 재산세 공정시장가액비율 ${propertyFmvPercent}% × 0.4%` +
+        ` · 분모 = 공시가격 × ${propertyFmvPercent}%에 재산세 누진세율 적용 (영 제4조의3 제1항)` +
         (propertyTaxPaid === null ? " · 재산세는 표준·특례세율로 추정" : ""),
       value: `−${won(propertyCreditAmount)}`,
     },

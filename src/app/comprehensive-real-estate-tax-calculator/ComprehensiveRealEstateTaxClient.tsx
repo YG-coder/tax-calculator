@@ -55,6 +55,7 @@ export default function ComprehensiveRealEstateTaxClient() {
     const [ownershipType, setOwnershipType] = useState<OwnershipType>('sole')
     const [ownershipPercent, setOwnershipPercent] = useState('50')
     const [applyJointSpecial, setApplyJointSpecial] = useState(false)
+    const [householdSingleHome, setHouseholdSingleHome] = useState(true)
     const [isOneHouse, setIsOneHouse] = useState(true)
     const [houseCount, setHouseCount] = useState('1')
     const [age, setAge] = useState('')
@@ -102,6 +103,7 @@ export default function ComprehensiveRealEstateTaxClient() {
             ownershipType,
             ownershipRatio: isJoint ? Number(ownershipPercent) / 100 : 1,
             applyJointOneHouseSpecial: isJoint && applyJointSpecial,
+            householdSingleHome,
             isOneHouseOneHousehold: !isJoint && isOneHouse,
             houseCount: Number(houseCount),
             age: age.trim() === '' ? null : Number(age),
@@ -117,7 +119,8 @@ export default function ComprehensiveRealEstateTaxClient() {
 
     /** 공동명의에서 특례 신청 여부를 비교하기 위한 반대편 계산 */
     function buildComparison(): { withoutSpecial: number; withSpecial: number } | null {
-        if (!ready || !isJoint || Number(houseCount) !== 1) return null
+        // 특례는 세대가 그 주택 한 채만 가진 경우에만 신청할 수 있으므로, 그렇지 않으면 비교하지 않는다.
+        if (!ready || !isJoint || Number(houseCount) !== 1 || !householdSingleHome) return null
         const common: CretInput = {
             year: CRET_TAX_YEAR,
             publishedPriceTotal: amountValue(publishedPrice),
@@ -223,6 +226,15 @@ export default function ComprehensiveRealEstateTaxClient() {
                             checked={applyJointSpecial}
                             onChange={setApplyJointSpecial}
                         />
+                        {!applyJointSpecial && (
+                            <Toggle
+                                id="householdSingleHome"
+                                label="우리 세대는 이 주택 한 채만 갖고 있다"
+                                hint="재산세 중복분 공제에 쓰는 재산세 공정시장가액비율을 정합니다. 한 채뿐이면 종부세 특례를 신청하지 않아도 재산세에서는 1세대 1주택 비율(43~45%)이 적용됩니다. 세대원이 다른 주택(공유지분·부속토지 포함)을 갖고 있으면 해제하세요. (「지방세법 시행령」 제109조·제110조의2)"
+                                checked={householdSingleHome}
+                                onChange={setHouseholdSingleHome}
+                            />
+                        )}
                     </>
                 ) : (
                     <Toggle

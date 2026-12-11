@@ -262,21 +262,23 @@ describe("재산세 중복분 공제 — 분자에는 누진세율을 적용하�
       ownershipType: "spouseJoint",
       ownershipRatio: 0.5,
       isOneHouseOneHousehold: false,
-      propertyTaxPaid: 1_900_000,
+      propertyTaxPaid: 1_712_300,
     });
     // 23억 × 50% = 11.5억, (11.5억 − 9억) × 60% = 1.5억
     assert.equal(r.publishedPrice, 1_150_000_000);
     assert.equal(r.taxBase, 150_000_000);
     assert.equal(r.grossTax, 750_000);
-    // 이 경로는 재산세 공정시장가액비율을 60%로 둔다.
-    assert.equal(r.propertyTaxCredit.fmvRatio, 0.6);
-    // 분자: 1.5억 × 60% × 0.4% = 360,000
-    assert.equal(r.propertyTaxCredit.numerator, 360_000);
-    // 분모: 11.5억 × 60% = 6.9억 → 570,000 + 3.9억 × 0.4% = 2,130,000
-    assert.equal(r.propertyTaxCredit.denominator, 2_130_000);
-    // 1,900,000 × 360,000 ÷ 2,130,000 = 321,126.76… → 321,126
-    assert.equal(r.propertyTaxCredit.amount, 321_126);
-    assert.equal(r.calculatedTax, 428_874);
+    // 종부세에서는 1세대 1주택자가 아니지만 재산세에서는 1세대 1주택 → 45%
+    assert.equal(r.treatedAsOneHouse, false);
+    assert.equal(r.propertyTaxCredit.singleHomeForPropertyTax, true);
+    assert.equal(r.propertyTaxCredit.fmvRatio, 0.45);
+    // 분자: 1.5억 × 45% × 0.4% = 270,000
+    assert.equal(r.propertyTaxCredit.numerator, 270_000);
+    // 분모: 11.5억 × 45% = 5.175억 → 570,000 + 2.175억 × 0.4% = 1,440,000
+    assert.equal(r.propertyTaxCredit.denominator, 1_440_000);
+    // 1,712,300 × 270,000 ÷ 1,440,000 = 321,056.25 → 321,056
+    assert.equal(r.propertyTaxCredit.amount, 321_056);
+    assert.equal(r.calculatedTax, 428_944);
   });
 
   it("공동명의 1주택자 특례에는 1세대 1주택 비율 45%를 쓴다", () => {
@@ -385,9 +387,59 @@ describe("공동명의 처리", () => {
     assert.equal(r.taxBase, 60_000_000);
     assert.equal(r.grossTax, 300_000);
     assert.equal(r.treatedAsOneHouse, false);
-    // 분자: 6천만 × 60% × 0.4% = 144,000 · 재산세 추정액이 분모와 같으므로 공제액 = 분자
-    assert.equal(r.propertyTaxCredit.numerator, 144_000);
-    assert.equal(r.calculatedTax, 156_000);
+    // 재산세에서는 같은 세대가 공동소유한 한 채가 1세대 1주택이므로 45% (주택 전체 20억 기준 6억 초과 구간)
+    assert.equal(r.propertyTaxCredit.singleHomeForPropertyTax, true);
+    assert.equal(r.propertyTaxCredit.fmvRatio, 0.45);
+    // 분자: 6천만 × 45% × 0.4% = 108,000
+    assert.equal(r.propertyTaxCredit.numerator, 108_000);
+    // 분모: 10억 × 45% = 4.5억 → 570,000 + 1.5억 × 0.4% = 1,170,000
+    assert.equal(r.propertyTaxCredit.denominator, 1_170_000);
+    // 재산세 추정: 주택 전체 20억 × 45% = 9억 → 2,970,000, 지분 50% = 1,485,000
+    assert.equal(r.propertyTaxCredit.leviedPropertyTax, 1_485_000);
+    // 1,485,000 × 108,000 ÷ 1,170,000 = 137,076.92… → 137,076
+    assert.equal(r.propertyTaxCredit.amount, 137_076);
+    assert.equal(r.calculatedTax, 162_924);
+  });
+
+  it("재산세 1주택 판단은 종부세 특례 신청 여부와 따로 한다", () => {
+    // 세대에 다른 주택이 있으면 재산세 비율은 60%
+    const other = ok({ ...joint, publishedPriceTotal: 2_300_000_000, householdSingleHome: false });
+    assert.equal(other.propertyTaxCredit.singleHomeForPropertyTax, false);
+    assert.equal(other.propertyTaxCredit.fmvRatio, 0.6);
+    // 분자: 1.5억 × 60% × 0.4% = 360,000
+    assert.equal(other.propertyTaxCredit.numerator, 360_000);
+    // 분모: 11.5억 × 60% = 6.9억 → 570,000 + 3.9억 × 0.4% = 2,130,000
+    assert.equal(other.propertyTaxCredit.denominator, 2_130_000);
+    // 재산세 추정: 주택 전체 23억 × 60% = 13.8억 → 570,000 + 10.8억 × 0.4% = 4,890,000, 지분 50% = 2,445,000
+    assert.equal(other.propertyTaxCredit.leviedPropertyTax, 2_445_000);
+    // 2,445,000 × 360,000 ÷ 2,130,000 = 413,239.43… → 413,239
+    assert.equal(other.propertyTaxCredit.amount, 413_239);
+
+    // 납세의무자가 다른 주택도 갖고 있으면 선택과 관계없이 60%
+    const two = ok({ ...joint, houseCount: 2, householdSingleHome: true });
+    assert.equal(two.propertyTaxCredit.singleHomeForPropertyTax, false);
+    assert.equal(two.propertyTaxCredit.fmvRatio, 0.6);
+
+    // 단독명의 판정에는 영향을 주지 않는다
+    const sole = ok({ ...base, householdSingleHome: false });
+    assert.equal(sole.propertyTaxCredit.fmvRatio, 0.45);
+    const soleGeneral = ok({ ...base, isOneHouseOneHousehold: false, householdSingleHome: true });
+    assert.equal(soleGeneral.propertyTaxCredit.fmvRatio, 0.6);
+  });
+
+  it("비율 구간은 지분이 아니라 주택 전체 공시가격으로 정한다", () => {
+    // 가상의 경계 확인: 주택 전체 5억, 지분 50%(2.5억) → 3억 초과 6억 이하 구간 44%
+    const r = ok({ ...joint, publishedPriceTotal: 500_000_000 });
+    assert.equal(r.propertyTaxCredit.fmvRatio, 0.44);
+    assert.equal(r.taxBase, 0);
+  });
+
+  it("비율을 고른 이유를 안내한다", () => {
+    assert.equal(ok(joint).notes.some((n) => n.includes("재산세 공정시장가액비율 45%")), true);
+    assert.equal(
+      ok({ ...joint, householdSingleHome: false }).notes.some((n) => n.includes("재산세 공정시장가액비율 60%")),
+      true,
+    );
   });
 
   it("특례를 신청하면 주택 전체를 1세대 1주택자로 계산한다", () => {

@@ -19,6 +19,9 @@
  *     (감면 후 공시가격 − 공제금액) × 종부세 공정시장가액비율 × 재산세 공정시장가액비율 × 0.4%
  *   · 작성방법 ⑨ — 계산식의 분모. (감면 후 공시가격 × 재산세 공정시장가액비율) × 세율 − 누진공제액
  *   · ⑩ 공제할 재산세액 = ⑦ 재산세 부과세액 × ⑧ ÷ ⑨
+ * - 「지방세법 시행령」 제109조 제1항 제2호·제110조의2 — 재산세 공정시장가액비율과 1세대 1주택의 범위.
+ *   같은 세대가 한 채를 공동소유하면 재산세에서는 1개의 주택으로 본다(제110조의2 제4항 단서).
+ *   종부세의 1세대 1주택자 판정(공동명의 특례 신청 여부)과는 별개다.
  * - 「농어촌특별세법」 제5조 제1항 제8호 — 종합부동산세액의 100분의 20
  *
  * 최근 점검일: 2026-12-11
@@ -27,6 +30,9 @@
  * - 2026-12-11: 재산세 중복분 공제 계산식의 분자를 고쳤다. 분자에도 재산세 누진세율을 적용해
  *   공제액이 실제 고지보다 작게, 납부 예상액이 크게 나오고 있었다. 분자는 누진공제 없이 0.4%를 곱한다.
  *   (docs/2026-12-11-cret-property-tax-credit.md)
+ * - 2026-12-11: 공동명의 지분 과세(특례 미신청)에서 재산세 공정시장가액비율을 60%로 고정하던 것을 고쳤다.
+ *   재산세의 1세대 1주택 여부를 종부세 판정과 따로 받아 비율(43·44·45% 또는 60%)을 정한다.
+ *   재산세 추정액도 주택 전체에 세율을 적용한 뒤 지분만큼 나누도록 바꿨다.
  */
 
 import {
@@ -195,6 +201,12 @@ export interface CretInput {
   age?: number | null;
   /** 과세기준일 현재 보유기간 (년) */
   holdingYears?: number | null;
+  /**
+   * 재산세에서 1세대 1주택으로 인정되는 주택인지 — 공동명의 지분 과세(특례 미신청)에서만 쓴다.
+   * 같은 세대가 이 주택 한 채만 갖고 있으면 true. 종부세 공동명의 특례 신청 여부와는 별개다.
+   * 미입력이면 납세의무자의 주택 수가 1일 때 true로 본다. 주택 수가 2 이상이면 항상 false.
+   */
+  householdSingleHome?: boolean;
   /** 실제 부과된 주택분 재산세 본세. 미입력이면 표준·특례세율로 계산한 값을 쓴다. */
   propertyTaxPaid?: number | null;
   /** 직전년도 주택에 대한 총세액상당액 (재산세 + 종부세). 미입력이면 세부담 상한을 검토하지 않는다. */
@@ -233,7 +245,9 @@ export interface CretSuccess {
   propertyTaxCredit: {
     /** 재산세 공정시장가액비율 */
     fmvRatio: number;
-    /** 주택 전체 재산세 과세표준 */
+    /** 재산세에서 1세대 1주택으로 보아 비율을 정했는지 (종부세 1세대 1주택자 판정과 다를 수 있다) */
+    singleHomeForPropertyTax: boolean;
+    /** 납세의무자 몫 공시가격 × 재산세 공정시장가액비율 */
     propertyTaxBase: number;
     /** 실제(또는 추정) 부과 재산세 본세 */
     leviedPropertyTax: number;
@@ -409,16 +423,33 @@ export function calculateComprehensiveRealEstateTax(input: CretInput): CretResul
    *  재산세 공정시장가액비율은 고정값이 아니다. 1세대 1주택 특례(43·44·45%)인지 원칙(60%)인지를
    *  propertyFairMarketRatio 가 정하고, 분자와 분모에 같은 비율을 쓴다.
    *  분자는 원 단위 미만이 생기지 않도록 정수(백분율·천분율)로 계산한다.
+   *
+   *  재산세의 1세대 1주택 여부는 종부세의 1세대 1주택자 판정과 따로 정한다.
+   *  공동명의 지분 과세(특례 미신청)는 종부세에서는 1세대 1주택자가 아니지만, 같은 세대가 그 한 채만
+   *  갖고 있으면 재산세에서는 1세대 1주택이다(「지방세법 시행령」 제110조의2 제4항 단서).
+   *  비율 구간(3억·6억)은 지분이 아니라 주택 전체 공시가격으로 판단한다.
    */
-  const propertyFmv = propertyFairMarketRatio(treatedAsOneHouse, publishedPrice);
+  const jointShare = isJoint && !jointSpecial;
+  const singleHomeForPropertyTax = jointShare
+    ? houseCount === 1 && (input.householdSingleHome ?? true)
+    : treatedAsOneHouse;
+  const housePrice = jointShare ? price : publishedPrice;
+  const propertyFmv = propertyFairMarketRatio(singleHomeForPropertyTax, housePrice);
   const propertyFmvPercent = Math.round(propertyFmv * 100);
-  const propertyTaxBase = publishedPrice * propertyFmv;
+  const propertyTaxBase = (publishedPrice * propertyFmvPercent) / 100;
   const denominator = propertyStandardTax(propertyTaxBase);
   const numerator = (taxBase * propertyFmvPercent * PROPERTY_TAX_CREDIT_NUMERATOR_PERMILLE) / 100_000;
 
-  const estimatedLevy = usesSpecialRate(treatedAsOneHouse, publishedPrice)
-    ? propertySpecialTax(propertyTaxBase)
-    : denominator;
+  /*
+   * 재산세를 입력하지 않았을 때의 추정액.
+   * 공동소유 주택의 재산세는 주택 전체 과세표준에 세율을 적용한 뒤 지분만큼 나눈다(「지방세법」 제113조 제3항).
+   * 지분 가액에 누진세율을 따로 적용하면 실제보다 작게 나온다.
+   */
+  const houseTaxBase = (housePrice * propertyFmvPercent) / 100;
+  const houseLevy = usesSpecialRate(singleHomeForPropertyTax, housePrice)
+    ? propertySpecialTax(houseTaxBase)
+    : propertyStandardTax(houseTaxBase);
+  const estimatedLevy = jointShare ? Math.floor(houseLevy * ratio) : houseLevy;
   const leviedPropertyTax = propertyTaxPaid ?? estimatedLevy;
 
   const rawCredit = denominator > 0 ? (leviedPropertyTax * numerator) / denominator : 0;
@@ -500,7 +531,11 @@ export function calculateComprehensiveRealEstateTax(input: CretInput): CretResul
         `재산세 부과세액 ${won(leviedPropertyTax)} × 분자 ${won(numerator)} ÷ 분모 ${won(denominator)}` +
         ` · 분자 = 과세표준 × 재산세 공정시장가액비율 ${propertyFmvPercent}% × 0.4%` +
         ` · 분모 = 공시가격 × ${propertyFmvPercent}%에 재산세 누진세율 적용 (영 제4조의3 제1항)` +
-        (propertyTaxPaid === null ? " · 재산세는 표준·특례세율로 추정" : ""),
+        (propertyTaxPaid === null
+          ? jointShare
+            ? " · 재산세는 주택 전체 세액을 지분만큼 나눠 추정"
+            : " · 재산세는 표준·특례세율로 추정"
+          : ""),
       value: `−${won(propertyCreditAmount)}`,
     },
     {
@@ -551,6 +586,13 @@ export function calculateComprehensiveRealEstateTax(input: CretInput): CretResul
     );
     notes.push(
       "「종합부동산세법」 제10조의2의 공동명의 1주택자 특례를 신청하면 한 사람이 12억원 공제와 세액공제를 함께 적용받습니다. 어느 쪽이 유리한지는 두 방식을 모두 계산해 비교하세요. 신청기간은 9월 16일부터 9월 30일까지입니다.",
+    );
+  }
+  if (jointShare) {
+    notes.push(
+      singleHomeForPropertyTax
+        ? `재산세 중복분 공제에는 재산세 공정시장가액비율 ${propertyFmvPercent}%를 썼습니다. 같은 세대가 한 채를 공동소유하면 종부세 특례를 신청하지 않아도 재산세에서는 1세대 1주택으로 보기 때문입니다. 세대원이 다른 주택(공유지분·부속토지 포함)을 갖고 있으면 '우리 세대는 이 주택 한 채만 갖고 있다'를 해제하세요. (「지방세법 시행령」 제109조·제110조의2)`
+        : "재산세 중복분 공제에는 재산세 공정시장가액비율 60%를 썼습니다. 세대가 이 주택 한 채만 갖고 있다면 1세대 1주택 비율(43~45%)이 적용됩니다. (「지방세법 시행령」 제109조·제110조의2)",
     );
   }
   if (jointSpecial) {
@@ -606,6 +648,7 @@ export function calculateComprehensiveRealEstateTax(input: CretInput): CretResul
     grossTax,
     propertyTaxCredit: {
       fmvRatio: propertyFmv,
+      singleHomeForPropertyTax,
       propertyTaxBase,
       leviedPropertyTax,
       estimated: propertyTaxPaid === null,

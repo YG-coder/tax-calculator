@@ -384,7 +384,7 @@ export function calculateComprehensiveRealEstateTax(input: CretInput): CretResul
   }
 
   const jointSpecial = isJoint && input.applyJointOneHouseSpecial === true;
-  if (jointSpecial && houseCount > 1) {
+  if (jointSpecial && (houseCount > 1 || input.householdSingleHome === false)) {
     errors.push("공동명의 1주택자 특례는 1세대가 그 주택 외에 다른 주택을 소유하지 않은 경우에만 적용됩니다.");
   }
 
@@ -600,7 +600,7 @@ export function calculateComprehensiveRealEstateTax(input: CretInput): CretResul
   }
   if (jointSpecial) {
     notes.push(
-      "공동명의 1주택자 특례를 적용해 주택 전체 공시가격을 기준으로 1세대 1주택자로 계산했습니다. 연령·보유기간은 특례를 신청한 납세의무자를 기준으로 판단합니다. (법 제10조의2, 영 제4조의5)",
+      "공동명의 1주택자 특례를 적용해 주택 전체 공시가격을 기준으로 1세대 1주택자로 계산했습니다. 연령·보유기간은 특례를 신청한 납세의무자를 기준으로 판단합니다. (법 제10조의2, 영 제5조의2)",
     );
   }
   if (treatedAsOneHouse && age === null) {
@@ -746,8 +746,7 @@ export interface JointComparison {
  *   (본인 몫 ↔ 주택 전체 ↔ 배우자 몫). 입력하지 않았으면 각 계산이 스스로 추정한다.
  * - 직전년도 총세액상당액: 환산할 수 없다. 입력 기준과 같은 쪽 계산에만 쓰고, 다른 쪽은 세부담 상한을
  *   검토하지 않은 채 그 사실을 알린다.
- *   특례 미신청 기준으로 입력했고 지분이 같으면 배우자도 같은 금액으로 본다. 지분이 다르면 배우자의
- *   금액을 알 수 없으므로, 배우자에게 세액이 나오는 경우에는 배우자 몫과 합계를 내지 않는다.
+ *   본인 지분의 직전년도 세액으로 배우자의 금액을 알 수 없으므로, 배우자에게 세액이 나오는 경우에는 배우자 몫과 합계를 내지 않는다.
  *
  * 세대가 이 주택 한 채만 가진 경우에만 쓴다(특례 신청 요건). 계산할 수 없으면 null.
  */
@@ -755,7 +754,6 @@ export function compareJointOneHouseSpecial(input: JointComparisonInput): JointC
   const ratio = input.ownershipRatio;
   if (typeof ratio !== "number" || !Number.isFinite(ratio) || ratio <= 0 || ratio > 1) return null;
   const spouseRatio = Math.round((1 - ratio) * 1e8) / 1e8;
-  const sameShare = spouseRatio === ratio;
   const forSpecial = input.enteredForSpecial === true;
 
   // 부동소수점 오차로 1원이 깎이지 않도록 소수 셋째 자리에서 반올림한 뒤 원 미만을 버린다.
@@ -813,12 +811,11 @@ export function compareJointOneHouseSpecial(input: JointComparisonInput): JointC
     ownershipRatio: spouseRatio,
     applyJointOneHouseSpecial: false,
     propertyTaxPaid: spousePaid,
-    prevYearTotalTax: sameShare ? prevForShare : null,
   });
   if (!spouse.ok) return null;
 
-  // 지분이 다르고 본인의 직전년도 세액만 아는 경우: 배우자에게 세액이 나오면 세부담 상한을 판단할 수 없다.
-  if (!sameShare && prevForShare !== null && spouse.afterCredits > 0) {
+  // 본인의 직전년도 세액만 아는 경우: 배우자에게 세액이 나오면 세부담 상한을 판단할 수 없다.
+  if (prevForShare !== null && spouse.afterCredits > 0) {
     return {
       ...base,
       spouse: null,

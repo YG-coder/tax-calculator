@@ -679,13 +679,22 @@ describe("공동명의 특례 비교", () => {
     assert.equal(r.householdWithoutSpecial, r.self);
   });
 
-  it("지분이 같으면 직전년도 세액도 같다고 보고 상한을 똑같이 적용한다", () => {
-    // 한 사람: 재산세 1,485,000 + 종부세 162,924 = 1,647,924 · 직전년도 1,000,000 × 150% = 1,500,000
-    // 초과 147,924 → 종부세 15,000 + 농특세 3,000 = 18,000
-    const r = cmp({ publishedPriceTotal: 2_000_000_000, ownershipRatio: 0.5, prevYearTotalTax: 1_000_000 });
-    assert.equal(r.self, 18_000);
-    assert.equal(r.spouse, 18_000);
-    assert.equal(r.householdWithoutSpecial, 36_000);
+  it("지분이 같아도 본인의 직전년도 총세액상당액은 배우자에게 적용하지 않는다", () => {
+    const r = cmp({ publishedPriceTotal: 3_000_000_000, ownershipRatio: 0.5, prevYearTotalTax: 1_000_000 });
+    // 본인 재산세 2,385,000원이 상한 1,500,000원을 넘어 본인 종부세는 0원.
+    assert.equal(r.self, 0);
+    assert.equal(r.spouse, null);
+    assert.equal(r.householdWithoutSpecial, null);
+    assert.match(r.spouseUnavailableReason ?? "", /배우자의 직전년도/);
+  });
+
+  it("본인 소유는 한 채여도 세대가 다른 주택을 보유하면 특례 계산을 거부한다", () => {
+    const result = calculateComprehensiveRealEstateTax({
+      publishedPriceTotal: 2_000_000_000, ownershipType: "spouseJoint", ownershipRatio: 0.5,
+      houseCount: 1, householdSingleHome: false, applyJointOneHouseSpecial: true,
+    });
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.match(result.errors.join(" "), /다른 주택/);
   });
 
   it("본인 지분 기준으로 입력한 값은 특례 신청 계산에 그대로 쓰지 않는다", () => {

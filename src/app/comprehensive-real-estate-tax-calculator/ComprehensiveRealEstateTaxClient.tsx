@@ -35,14 +35,15 @@ function intError(text: string, max: number, label: string): string | null {
 }
 
 function Toggle({
-    id, label, hint, checked, onChange,
-}: { id: string; label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }) {
+    id, label, hint, checked, disabled, onChange,
+}: { id: string; label: string; hint?: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
     return (
         <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4">
             <input
                 id={id}
                 type="checkbox"
                 checked={checked}
+                disabled={disabled}
                 onChange={(e) => onChange(e.target.checked)}
                 className="mt-0.5 h-4 w-4 rounded border-slate-300"
             />
@@ -69,6 +70,19 @@ export default function ComprehensiveRealEstateTaxClient() {
     const assumeLatestRules = false
 
     const isJoint = ownershipType === 'spouseJoint'
+
+    const eligibleForJointSpecial = householdSingleHome && Number(houseCount) === 1
+
+    function clearEnteredTaxes() {
+        setPropertyTaxPaid('')
+        setPrevYearTotalTax('')
+    }
+
+    function changeJointSpecial(selected: boolean) {
+        if (selected === applyJointSpecial || (selected && !eligibleForJointSpecial)) return
+        clearEnteredTaxes()
+        setApplyJointSpecial(selected)
+    }
 
     const ownershipError = (() => {
         const raw = ownershipPercent.trim()
@@ -124,7 +138,7 @@ export default function ComprehensiveRealEstateTaxClient() {
     /** 공동명의에서 특례 신청 여부를 비교한다. 배우자 몫은 배우자 지분으로 따로 계산한다. */
     function buildComparison(): JointComparison | null {
         // 특례는 세대가 그 주택 한 채만 가진 경우에만 신청할 수 있으므로, 그렇지 않으면 비교하지 않는다.
-        if (!ready || !isJoint || Number(houseCount) !== 1 || !householdSingleHome) return null
+        if (!ready || !isJoint || !eligibleForJointSpecial) return null
         return compareJointOneHouseSpecial({
             year: CRET_TAX_YEAR,
             publishedPriceTotal: amountValue(publishedPrice),
@@ -195,7 +209,11 @@ export default function ComprehensiveRealEstateTaxClient() {
                     <select
                         id="ownershipType"
                         value={ownershipType}
-                        onChange={(e) => setOwnershipType(e.target.value as OwnershipType)}
+                        onChange={(e) => {
+                            clearEnteredTaxes()
+                            setApplyJointSpecial(false)
+                            setOwnershipType(e.target.value as OwnershipType)
+                        }}
                         className={selectClass}
                     >
                         <option value="sole">단독 소유</option>
@@ -213,7 +231,10 @@ export default function ComprehensiveRealEstateTaxClient() {
                                     inputMode="decimal"
                                     id="ownershipPercent"
                                     value={ownershipPercent}
-                                    onChange={(e) => setOwnershipPercent(e.target.value)}
+                                    onChange={(e) => {
+                                        if (!applyJointSpecial) clearEnteredTaxes()
+                                        setOwnershipPercent(e.target.value)
+                                    }}
                                     aria-invalid={ownershipError !== null}
                                     aria-describedby={ownershipError ? 'ownershipPercent-error' : undefined}
                                     className="calc-input pr-8"
@@ -227,21 +248,25 @@ export default function ComprehensiveRealEstateTaxClient() {
                             )}
                         </div>
                         <Toggle
+                            id="householdSingleHome"
+                            label="우리 세대는 이 주택 한 채만 갖고 있다"
+                            hint="한 채뿐이면 특례를 신청하지 않아도 재산세 중복분 공제에 1세대 1주택 비율(43~45%)을 적용합니다. 세대원이 다른 주택(공유지분·부속토지 포함)을 갖고 있으면 해제하세요. (지방세법 시행령 제109조·제110조의2)"
+                            checked={householdSingleHome}
+                            onChange={(selected) => {
+                                if (!selected) changeJointSpecial(false)
+                                setHouseholdSingleHome(selected)
+                            }}
+                        />
+                        <Toggle
                             id="applyJointSpecial"
                             label="공동명의 1주택자 특례를 신청했다"
-                            hint="신청하면 한 사람이 주택 전체에 대해 12억원 공제와 고령자·장기보유 세액공제를 받습니다. 신청기간은 9월 16일 ~ 9월 30일입니다. (법 제10조의2)"
+                            hint={eligibleForJointSpecial
+                                ? "신청하면 한 사람이 주택 전체에 대해 12억원 공제와 고령자·장기보유 세액공제를 받습니다. 신청기간은 9월 16일 ~ 9월 30일입니다. (법 제10조의2) 선택을 바꾸면 금액 입력 기준이 달라져 재산세와 직전년도 세액 입력칸이 비워집니다."
+                                : "이 계산기는 세대가 공동명의 주택 한 채만 보유한 경우에 특례를 계산합니다."}
                             checked={applyJointSpecial}
-                            onChange={setApplyJointSpecial}
+                            disabled={!eligibleForJointSpecial}
+                            onChange={changeJointSpecial}
                         />
-                        {!applyJointSpecial && (
-                            <Toggle
-                                id="householdSingleHome"
-                                label="우리 세대는 이 주택 한 채만 갖고 있다"
-                                hint="재산세 중복분 공제에 쓰는 재산세 공정시장가액비율을 정합니다. 한 채뿐이면 종부세 특례를 신청하지 않아도 재산세에서는 1세대 1주택 비율(43~45%)이 적용됩니다. 세대원이 다른 주택(공유지분·부속토지 포함)을 갖고 있으면 해제하세요. (「지방세법 시행령」 제109조·제110조의2)"
-                                checked={householdSingleHome}
-                                onChange={setHouseholdSingleHome}
-                            />
-                        )}
                     </>
                 ) : (
                     <Toggle
@@ -261,7 +286,10 @@ export default function ComprehensiveRealEstateTaxClient() {
                         pattern="[0-9]*"
                         id="houseCount"
                         value={houseCount}
-                        onChange={(e) => setHouseCount(e.target.value)}
+                        onChange={(e) => {
+                            if (Number(e.target.value) !== 1) changeJointSpecial(false)
+                            setHouseCount(e.target.value)
+                        }}
                         aria-invalid={houseCountError !== null}
                         aria-describedby={houseCountError ? 'houseCount-error' : 'houseCount-hint'}
                         className="calc-input"
@@ -343,7 +371,7 @@ export default function ComprehensiveRealEstateTaxClient() {
                                 label: '직전년도 총세액상당액 (재산세 + 종부세)',
                                 value: prevYearTotalTax,
                                 set: setPrevYearTotalTax,
-                                hint: '입력하면 세부담 상한 150%를 검토합니다. 미입력 시 상한을 적용하지 않습니다. (법 제10조)' + jointBasisHint,
+                                hint: '입력하면 세부담 상한 150%를 검토합니다. 미입력 시 상한을 적용하지 않습니다. (법 제10조)' + (isJoint && applyJointSpecial ? ' 특례 납세의무자의 주택 전체 기준 총세액상당액을 입력하세요.' : jointBasisHint),
                             },
                         ].map(({ id, label, value, set, hint }) => (
                             <div key={id}>

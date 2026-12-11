@@ -112,3 +112,45 @@ test('자동차세: 기본 과세연도와 연도 전환이 차령·결과에 �
  assert.match(jan.text(),/297,430원/);assert.doesNotMatch(jan.text(),/확인되지 않았습니다/);
  inspectCopy(jan.view.html(),'자동차세 2027');
 });
+
+test('공동명의 특례 전환은 입력 기준을 바꾸고 세대 요건을 잃으면 특례를 해제한다', () => {
+ const {default: Client} = load('src/app/comprehensive-real-estate-tax-calculator/ComprehensiveRealEstateTaxClient.tsx');
+ const view = uiHarness(Client);
+ const field = (id: string) => view.nodes().find((node: {props: {id?: string}}) => node.props.id === id)!.props;
+ const enterTaxes = () => {
+  view.change('propertyTaxPaid', '2862000');
+  view.change('prevYearTotalTax', '3000000');
+ };
+ const assertEmpty = () => {
+  assert.equal(field('propertyTaxPaid').value, '');
+  assert.equal(field('prevYearTotalTax').value, '');
+ };
+ view.change('ownershipType', 'spouseJoint');
+ view.change('publishedPrice', '3000000000');
+ view.change('ownershipPercent', '60');
+ enterTaxes();
+ field('applyJointSpecial').onChange(true);
+ assertEmpty();
+ assert.match(view.html(), /7,747,200원/);
+ enterTaxes();
+ field('applyJointSpecial').onChange(false);
+ assertEmpty();
+ enterTaxes();
+ view.change('ownershipPercent', '50');
+ assertEmpty();
+ field('applyJointSpecial').onChange(true);
+ enterTaxes();
+ field('householdSingleHome').onChange(false);
+ assertEmpty();
+ assert.equal(field('applyJointSpecial').checked, false);
+ assert.equal(field('applyJointSpecial').disabled, true);
+ field('applyJointSpecial').onChange(true);
+ assert.equal(field('applyJointSpecial').checked, false);
+ field('householdSingleHome').onChange(true);
+ field('applyJointSpecial').onChange(true);
+ enterTaxes();
+ view.change('houseCount', '2');
+ assertEmpty();
+ assert.equal(field('applyJointSpecial').disabled, true);
+ assert.equal(field('applyJointSpecial').checked, false);
+});

@@ -67,6 +67,7 @@ export default function ComprehensiveRealEstateTaxClient() {
     const [holdingYears, setHoldingYears] = useState('')
     const [propertyTaxPaid, setPropertyTaxPaid] = useState('')
     const [prevYearTotalTax, setPrevYearTotalTax] = useState('')
+    const [electronicNotice, setElectronicNotice] = useState(false)
     const assumeLatestRules = false
 
     const isJoint = ownershipType === 'spouseJoint'
@@ -76,6 +77,7 @@ export default function ComprehensiveRealEstateTaxClient() {
     function clearEnteredTaxes() {
         setPropertyTaxPaid('')
         setPrevYearTotalTax('')
+        setElectronicNotice(false)
     }
 
     function changeJointSpecial(selected: boolean) {
@@ -116,6 +118,7 @@ export default function ComprehensiveRealEstateTaxClient() {
     function buildResult(): CretResult | null {
         if (!ready) return null
         const input: CretInput = {
+            electronicNotice,
             year: CRET_TAX_YEAR,
             publishedPriceTotal: amountValue(publishedPrice),
             ownershipType,
@@ -401,6 +404,13 @@ export default function ComprehensiveRealEstateTaxClient() {
                         ))}
                     </div>
                 </details>
+                <Toggle
+                    id="electronicNotice"
+                    label="전자고지 세액공제 적용 (최대 1,000원)"
+                    hint="전자송달을 신청한 달의 다음다음 달부터 받은 2026년 종부세 정기 고지서가 대상입니다. 현재 계산 중인 고지서 한 건에 적용합니다."
+                    checked={electronicNotice}
+                    onChange={setElectronicNotice}
+                />
             </div>
 
             {result === null ? (
@@ -453,6 +463,13 @@ export default function ComprehensiveRealEstateTaxClient() {
                             <dt className="text-sm text-slate-600">농어촌특별세 (20%)</dt>
                             <dd className="text-sm font-semibold text-slate-900">{won(result.ruralTax)}</dd>
                         </div>
+                        {electronicNotice && (
+                            <div className="flex items-center justify-between px-5 py-3.5">
+                                <dt className="text-sm text-slate-600">전자고지 세액공제</dt>
+                                <dd className="text-sm font-semibold">{result.electronicNoticeCredit > 0 ? '−' : ''}{won(result.electronicNoticeCredit)}</dd>
+                            </div>
+                        )}
+                        {result.belowNoticeMinimum && <div className="px-5 py-3.5"><dt>고지금액 최저한도</dt><dd>합계가 1만원 미만이어서 고지액은 0원입니다.</dd></div>}
                         <div className="flex items-center justify-between bg-slate-50 px-5 py-3.5">
                             <dt className="text-sm font-semibold text-slate-800">최종 예상 납부액</dt>
                             <dd className="text-base font-bold text-slate-900">{won(result.totalPayable)}</dd>
@@ -465,7 +482,7 @@ export default function ComprehensiveRealEstateTaxClient() {
                             <p className="mb-3 text-xs text-slate-500">
                                 특례를 신청하지 않으면 부부가 각각 자기 지분에서 9억원씩 공제받고, 신청하면 한 사람이 주택
                                 전체에 대해 12억원 공제와 세액공제를 받습니다. 아래는 <strong>부부 두 사람의 부담액</strong>{' '}
-                                기준 비교입니다.
+                                기준 비교입니다. 아래 비교 금액은 모두 전자고지 공제 전 금액입니다.
                             </p>
                             <ul className="space-y-2 text-sm">
                                 <li className="flex justify-between gap-3">

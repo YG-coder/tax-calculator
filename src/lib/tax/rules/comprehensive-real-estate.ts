@@ -77,6 +77,10 @@ export const PROPERTY_TAX_CREDIT_NUMERATOR_PERMILLE = 4;
 /** 「농어촌특별세법」 제5조 제1항 제8호 */
 export const RURAL_TAX_RATE = 0.2;
 
+// 조세특례제한법 제104조의8⑤·⑥, 같은 법 시행령 제104조의5⑦, 국세기본법 시행령 제65조의3.
+const ELECTRONIC_NOTICE_CREDIT_2026 = 1_000;
+const MIN_NOTICE_AMOUNT = 10_000;
+
 /** 「종합부동산세법」 제16조 제1항 */
 export const CRET_PAYMENT_PERIOD = "12월 1일 ~ 12월 15일";
 
@@ -187,6 +191,8 @@ export type OwnershipType =
   | "spouseJoint";
 
 export interface CretInput {
+  /** 2026년 정기 고지서 한 건에 전자고지 세액공제를 적용하는 경우 */
+  electronicNotice?: boolean;
   year?: number;
   /** 주택 전체의 공시가격 합계 (지분 반영 전) */
   publishedPriceTotal: number;
@@ -292,6 +298,8 @@ export interface CretSuccess {
   /** 납부할 종합부동산세 */
   comprehensiveTax: number;
   ruralTax: number;
+  electronicNoticeCredit: number;
+  belowNoticeMinimum: boolean;
   totalPayable: number;
   steps: CretStep[];
   notes: string[];
@@ -498,7 +506,13 @@ export function calculateComprehensiveRealEstateTax(input: CretInput): CretResul
 
   const comprehensiveTax = floorTo10(Math.max(0, afterCredits - burdenExcluded));
   const ruralTax = floorTo10(comprehensiveTax * RURAL_TAX_RATE);
-  const totalPayable = comprehensiveTax + ruralTax;
+  const noticeSubtotal = comprehensiveTax + ruralTax;
+  const belowNoticeMinimum = noticeSubtotal > 0 && noticeSubtotal < MIN_NOTICE_AMOUNT;
+  const applyElectronicNotice = input.electronicNotice === true && year === 2026;
+  const electronicNoticeCredit = applyElectronicNotice
+    ? Math.min(ELECTRONIC_NOTICE_CREDIT_2026, Math.max(0, noticeSubtotal - MIN_NOTICE_AMOUNT))
+    : 0;
+  const totalPayable = belowNoticeMinimum ? 0 : noticeSubtotal - electronicNoticeCredit;
 
   /* 계산 과정 */
   const steps: CretStep[] = [
@@ -574,7 +588,9 @@ export function calculateComprehensiveRealEstateTax(input: CretInput): CretResul
     },
     {
       label: "⑪ 최종 예상 납부액",
-      expression: `종합부동산세 + 농어촌특별세 · 납부기간 ${CRET_PAYMENT_PERIOD} (법 제16조)`,
+      expression: belowNoticeMinimum
+        ? `세액 합계 ${won(noticeSubtotal)} · 고지금액 최저한도 1만원 미만 (국세기본법 제83조)`
+        : `종합부동산세 + 농어촌특별세${applyElectronicNotice ? ` − 전자고지 세액공제 ${won(electronicNoticeCredit)}` : ""} · 납부기간 ${CRET_PAYMENT_PERIOD} (법 제16조)`,
       value: won(totalPayable),
     },
   ];
@@ -682,6 +698,8 @@ export function calculateComprehensiveRealEstateTax(input: CretInput): CretResul
     },
     comprehensiveTax,
     ruralTax,
+    electronicNoticeCredit,
+    belowNoticeMinimum,
     totalPayable,
     steps,
     notes,
@@ -815,7 +833,7 @@ export function compareJointOneHouseSpecial(input: JointComparisonInput): JointC
   if (!spouse.ok) return null;
 
   // 본인의 직전년도 세액만 아는 경우: 배우자에게 세액이 나오면 세부담 상한을 판단할 수 없다.
-  if (prevForShare !== null && spouse.afterCredits > 0) {
+  if (prevForShare !== null && spouse.totalPayable > 0) {
     return {
       ...base,
       spouse: null,

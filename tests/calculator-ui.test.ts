@@ -154,3 +154,17 @@ test('공동명의 특례 전환은 입력 기준을 바꾸고 세대 요건을 
  assert.equal(field('applyJointSpecial').disabled, true);
  assert.equal(field('applyJointSpecial').checked, false);
 });
+
+test('종부세 전자고지 공제를 켰다 끄면 화면과 결과 복사의 합계가 함께 바뀐다', () => {
+ const {default: Client} = load('src/app/comprehensive-real-estate-tax-calculator/ComprehensiveRealEstateTaxClient.tsx');
+ const view = uiHarness(Client);
+ view.change('publishedPrice', '1204000000');
+ view.change('propertyTaxPaid', '0');
+ const toggle = () => view.nodes().find((n: {props: {id?: string}}) => n.props.id === 'electronicNotice')!.props;
+ assert.equal(toggle().checked, false);
+ for (const [checked, total] of [[true, '13,400원'], [false, '14,400원']] as const) {
+  toggle().onChange(checked);
+  assert.ok(view.html().includes(total));
+  assert.equal(view.props('ResultActions')?.lines.at(-1).value, total);
+ }
+});

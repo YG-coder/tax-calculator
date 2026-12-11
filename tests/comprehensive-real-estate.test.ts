@@ -733,3 +733,25 @@ describe("공동명의 특례 비교", () => {
     assert.equal(compareJointOneHouseSpecial({ publishedPriceTotal: 2_000_000_000, ownershipRatio: 1.2 }), null);
   });
 });
+
+describe("2026년 정기분 전자고지 공제", () => {
+  // 재산세 공제 0, 기본공제 초과액 × 60% × 0.5%, 농어촌특별세는 본세의 20%.
+  for (const [excess, before, credit, after] of [
+    [0, 0, 0, 0],
+    [2_700_000, 0, 0, 0],
+    [2_780_000, 10_000, 0, 10_000],
+    [3_000_000, 10_800, 800, 10_000],
+    [3_058_000, 11_000, 1_000, 10_000],
+    [4_000_000, 14_400, 1_000, 13_400],
+  ]) {
+    it(`기본공제 초과액 ${excess}원일 때 공제 ${credit}원`, () => {
+      const input = { ...base, publishedPriceTotal: 1_200_000_000 + excess, propertyTaxPaid: 0 };
+      const off = ok(input);
+      const on = ok({ ...input, electronicNotice: true });
+      assert.equal(off.totalPayable, before);
+      assert.equal(on.electronicNoticeCredit, credit);
+      assert.equal(on.totalPayable, after);
+      assert.deepEqual([on.comprehensiveTax, on.ruralTax], [off.comprehensiveTax, off.ruralTax]);
+    });
+  }
+});

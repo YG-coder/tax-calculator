@@ -5,19 +5,28 @@ import RelatedCalculators from "@/components/RelatedCalculators";
 import SourceNote from "@/components/SourceNote";
 import NoticePaymentLink from "@/components/NoticePaymentLink";
 import { buildMetadata } from "@/lib/metadata";
-import { CAR_TAX_YEAR } from "@/lib/tax/rules/car-tax";
+import { CAR_TAX_YEARS, defaultCarTaxYear } from "@/lib/tax/rules/car-tax";
 import { CALCULATOR_META } from "@/lib/content-registry";
 
-const PAGE_TITLE = `자동차세 계산기 ${CAR_TAX_YEAR} · 배기량·연납 공제 계산`;
+/**
+ * 기본 과세연도는 한국시간으로 정한다. 한 시간마다 다시 만들어 새해 첫날 제목과 기본 연도가 바뀐다.
+ * (빌드 시각에 고정하면 12월에 배포한 HTML이 1월 연납 기간에도 전년도를 보여 준다)
+ */
+export const revalidate = 3600;
+
+const SUPPORTED_YEARS_LABEL = `${CAR_TAX_YEARS.join("·")}년`;
+const pageTitle = (year: number) => `자동차세 계산기 ${year} · 배기량·연납 공제 계산`;
 const PAGE_DESCRIPTION =
   "배기량과 최초 등록일로 예상 자동차세를 계산하세요. 지방교육세·차령 경감·연납 공제액을 구분하고, 전기차와 영업용 차량도 계산할 수 있습니다.";
 const contentMeta = CALCULATOR_META["car-tax-calculator"];
 
-export const metadata: Metadata = buildMetadata({
-  title: PAGE_TITLE,
-  description: PAGE_DESCRIPTION,
-  path: "/car-tax-calculator",
-});
+export function generateMetadata(): Metadata {
+  return buildMetadata({
+    title: pageTitle(defaultCarTaxYear()),
+    description: PAGE_DESCRIPTION,
+    path: "/car-tax-calculator",
+  });
+}
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -33,12 +42,13 @@ const jsonLd = {
 };
 
 export default function CarTaxCalculatorPage() {
+  const year = defaultCarTaxYear();
   return (
     <main className="mx-auto w-full min-w-0 max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
 
       <header className="mb-8">
-        <p className="text-xs font-medium text-slate-500">지방세 · {CAR_TAX_YEAR}년 기준</p>
+        <p className="text-xs font-medium text-slate-500">지방세 · {SUPPORTED_YEARS_LABEL} 계산</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">자동차세 계산기</h1>
         <p className="mt-3 text-sm leading-relaxed text-slate-600">
           내 차의 자동차세가 얼마인지 계산해 보세요. 차량 종류·배기량·최초 등록일을 입력하면 예상 세액과
@@ -51,13 +61,13 @@ export default function CarTaxCalculatorPage() {
         </p>
       </header>
 
-      <CarTaxClient />
+      <CarTaxClient initialYear={year} />
 
       <section className="mt-12 space-y-6">
         <h2 className="text-xl font-bold tracking-tight text-slate-900">자동차세는 어떤 기준으로 계산하나요?</h2>
         <p className="text-sm leading-relaxed text-slate-600">
           「지방세법」 제127조의 표준세율을 적용해 자동차세 본세와 지방교육세, 차령 경감액, 연납 공제액을 나누어
-          계산합니다. 과세기준일은 제1기분 6월 1일, 제2기분 12월 1일이며, 적용 연도는 {CAR_TAX_YEAR}년입니다.
+          계산합니다. 과세기준일은 제1기분 6월 1일, 제2기분 12월 1일이며, {SUPPORTED_YEARS_LABEL} 중 계산할 과세연도를 고를 수 있습니다.
         </p>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5">
@@ -149,7 +159,7 @@ export default function CarTaxCalculatorPage() {
                   <th className="px-3 py-2 text-left font-semibold text-slate-600">신고납부기간</th>
                   <th className="px-3 py-2 text-left font-semibold text-slate-600">계산식 (법 제128조 제3항)</th>
                   <th className="px-3 py-2 text-right font-semibold text-slate-600">
-                    {CAR_TAX_YEAR}년 연세액 대비
+                    {SUPPORTED_YEARS_LABEL} 연세액 대비
                   </th>
                 </tr>
               </thead>

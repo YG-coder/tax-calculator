@@ -81,3 +81,34 @@ test('간이·일반과세 비교는 기준액과 같은 연매출부터 ‘기�
   assert.doesNotMatch(html,/넘습니다|을 넘어,/,revenue);
  }
 });
+
+test('자동차세: 기본 과세연도와 연도 전환이 차령·결과에 일관되게 반영된다',()=>{
+ const {default:C}=load('src/app/car-tax-calculator/CarTaxClient.tsx');
+ type N={type:unknown;props:Record<string,unknown>};
+ const open=(initialYear:number)=>{
+  const view=uiHarness(C,{initialYear});
+  const yearButtons=()=>{const group=view.nodes().find((n:N)=>n.props['aria-label']==='과세연도') as N;return (group.props.children as N[]);};
+  const pressed=()=>yearButtons().filter(b=>b.props['aria-pressed']===true).map(b=>(b.props.children as unknown[])[0]);
+  const pick=(year:number)=>(yearButtons().find(b=>(b.props.children as unknown[])[0]===year) as N & {props:{onClick:()=>void}}).props.onClick();
+  const submit=()=>(view.nodes().find((n:N)=>n.type==='form') as N & {props:{onSubmit:(e:{preventDefault:()=>void})=>void}}).props.onSubmit({preventDefault(){}});
+  const text=()=>view.html().replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
+  return {view,pressed,pick,submit,text};
+ };
+ // 12월 31일(한국시간)의 서버가 넘긴 화면: 2026년이 기본이다.
+ const dec=open(2026);
+ assert.deepEqual(dec.pressed(),[2026]);
+ dec.view.change('registered-at','2018-03-02');dec.submit();
+ assert.match(dec.text(),/2026년 연간 예상 납부액/);assert.match(dec.text(),/337,660원/);
+ // 1월 1일의 화면: 2027년이 기본이고 차령이 한 살 늘어 세액이 달라진다.
+ const jan=open(2027);
+ assert.deepEqual(jan.pressed(),[2027]);
+ jan.view.change('registered-at','2018-03-02');jan.submit();
+ assert.match(jan.text(),/2027년 연간 예상 납부액/);assert.match(jan.text(),/311,680원/);assert.doesNotMatch(jan.text(),/337,660원/);
+ // 2027년 화면에서 2026년을 다시 고르면 기존 결과가 그대로 재현된다.
+ jan.pick(2026);assert.deepEqual(jan.pressed(),[2026]);
+ assert.match(jan.text(),/2026년 연간 예상 납부액/);assert.match(jan.text(),/337,660원/);assert.doesNotMatch(jan.text(),/311,680원/);
+ // 다시 2027년 + 1월 연납: 확정 상태로 계산하고 가정 계산 안내가 없다.
+ jan.pick(2027);jan.view.change('prepay','jan');
+ assert.match(jan.text(),/297,430원/);assert.doesNotMatch(jan.text(),/확인되지 않았습니다/);
+ inspectCopy(jan.view.html(),'자동차세 2027');
+});

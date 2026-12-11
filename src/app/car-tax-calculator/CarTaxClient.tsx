@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import ResultActions from "@/components/ResultActions";
 import { CAR_TAX_PERIOD_OPTIONS as PERIOD_OPTIONS, carTaxResultTitle } from "@/lib/car-tax-presentation";
 import {
-  CAR_TAX_YEAR,
+  CAR_TAX_YEARS,
   LAST_VERIFIED_PREPAY_YEAR,
+  defaultCarTaxYear,
   MAX_CC,
   MAX_LOAD_KG,
   PREPAY_TIMING_LABELS,
@@ -14,6 +15,7 @@ import {
   calculateCarTax,
   parseIntegerInput,
   type CarTaxInput,
+  type CarTaxYear,
   type PrepayTiming,
   type SpecialClass,
   type TaxPeriod,
@@ -39,7 +41,18 @@ const inputClass =
 const selectClass =
   "w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-800 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-200";
 
-export default function CarTaxClient() {
+/** 시계는 구독할 변화가 없다. 한 번 읽는 값이라 빈 구독을 쓴다. */
+const subscribeNever = () => () => {};
+
+/**
+ * @param initialYear 서버가 한국시간으로 정한 기본 과세연도. 정적 HTML과 첫 렌더가 같은 값을 쓴다.
+ *                    페이지는 항상 넘긴다. 생략하면 현재 한국시간 연도다.
+ */
+export default function CarTaxClient({ initialYear = defaultCarTaxYear() }: { initialYear?: CarTaxYear } = {}) {
+  // 캐시된 HTML이 해를 넘겨 남아 있어도, 화면이 열리면 브라우저의 한국시간 연도로 맞춘다.
+  const clockYear = useSyncExternalStore(subscribeNever, () => defaultCarTaxYear(), () => initialYear);
+  const [chosenYear, setChosenYear] = useState<CarTaxYear | null>(null);
+  const year = chosenYear ?? clockYear;
   const [usage, setUsage] = useState<Usage>("nonBusiness");
   const [vehicleType, setVehicleType] = useState<VehicleType>("passenger");
   const [ccText, setCcText] = useState("1998");
@@ -60,7 +73,7 @@ export default function CarTaxClient() {
   const needsVanClass = vehicleType === "van";
   const needsSpecialClass = vehicleType === "special";
   const showAlreadyPaid = prorateKind === "deregistration";
-  const showAssumption = prepay !== "none" && CAR_TAX_YEAR > LAST_VERIFIED_PREPAY_YEAR;
+  const showAssumption = prepay !== "none" && year > LAST_VERIFIED_PREPAY_YEAR;
 
   const ccParsed = useMemo(() => (needsCc ? parseIntegerInput(ccText, MAX_CC) : null), [ccText, needsCc]);
   const loadParsed = useMemo(() => (needsLoad ? parseIntegerInput(loadText, MAX_LOAD_KG) : null), [loadText, needsLoad]);
@@ -74,7 +87,7 @@ export default function CarTaxClient() {
   const paidError = submitted && paidParsed && !paidParsed.ok ? paidParsed.reason : null;
 
   const input: CarTaxInput = {
-    year: CAR_TAX_YEAR,
+    year,
     usage,
     vehicleType,
     displacementCc: ccParsed && ccParsed.ok ? ccParsed.value : null,
@@ -103,6 +116,34 @@ export default function CarTaxClient() {
       >
         <fieldset className="space-y-5">
           <legend className="sr-only">자동차세 계산 조건</legend>
+
+          <div>
+            <span className="mb-2 block text-sm font-semibold text-slate-800">과세연도</span>
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label="과세연도">
+              {CAR_TAX_YEARS.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={year === option}
+                  onClick={() => {
+                    setChosenYear(option);
+                    // 일할계산 기준일은 과세연도 안의 날짜여야 하므로 연도를 바꾸면 비운다.
+                    if (option !== year) setProrateDate("");
+                  }}
+                  className={`rounded-xl border px-4 py-2.5 text-sm font-medium transition ${
+                    year === option
+                      ? "border-slate-900 bg-slate-900 text-white"
+                      : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                  }`}
+                >
+                  {option}년
+                </button>
+              ))}
+            </div>
+            <p className="mt-1.5 text-xs text-slate-500">
+              차령은 과세연도를 기준으로 셉니다. 1월 연납은 그해 과세연도를 고르세요.
+            </p>
+          </div>
 
           <div>
             <span className="mb-2 block text-sm font-semibold text-slate-800">차량 용도</span>
@@ -252,7 +293,7 @@ export default function CarTaxClient() {
               type="date"
               value={registeredAt}
               min="1950-01-01"
-              max={`${CAR_TAX_YEAR}-12-31`}
+              max={`${year}-12-31`}
               onChange={(event) => setRegisteredAt(event.target.value)}
               aria-describedby="registered-help"
               className={inputClass}
@@ -322,7 +363,7 @@ export default function CarTaxClient() {
                   className="mt-0.5 h-4 w-4 rounded border-orange-300"
                 />
                 <label htmlFor="assume-rate" className="text-xs leading-relaxed text-orange-900">
-                  {CAR_TAX_YEAR}년 연납 공제 이자율은 확인되지 않았습니다. {LAST_VERIFIED_PREPAY_YEAR}년 기준(100분의
+                  {year}년 연납 공제 이자율은 확인되지 않았습니다. {LAST_VERIFIED_PREPAY_YEAR}년 기준(100분의
                   5)을 가정하고 계산합니다.
                 </label>
               </div>
@@ -341,15 +382,15 @@ export default function CarTaxClient() {
               className={selectClass}
             >
               <option value="none">해당 없음 (연간 보유)</option>
-              <option value="newRegistration">{CAR_TAX_YEAR}년 중 신규등록</option>
-              <option value="deregistration">{CAR_TAX_YEAR}년 중 말소등록</option>
+              <option value="newRegistration">{year}년 중 신규등록</option>
+              <option value="deregistration">{year}년 중 말소등록</option>
             </select>
             {prorateKind !== "none" && (
               <input
                 type="date"
                 value={prorateDate}
-                min={`${CAR_TAX_YEAR}-01-01`}
-                max={`${CAR_TAX_YEAR}-12-31`}
+                min={`${year}-01-01`}
+                max={`${year}-12-31`}
                 onChange={(event) => setProrateDate(event.target.value)}
                 aria-label={prorateKind === "newRegistration" ? "신규등록일" : "말소등록일"}
                 className={inputClass}

@@ -14,6 +14,9 @@ import {
   isPrepayTimingSupported,
   UNVERIFIED_PREPAY_TIMINGS,
   LAST_VERIFIED_PREPAY_YEAR,
+  CAR_TAX_YEARS,
+  defaultCarTaxYear,
+  isCarTaxYear,
   SECOND_HALF_DAY_BASE,
   LUMP_SUM_LEVY_THRESHOLD,
   vehicleAgeForHalf,
@@ -1055,4 +1058,114 @@ it("결과 제목은 9월 연납의 제2기분 납부 범위를 구분하고 기
   ] as const) {
     assert.equal(carTaxResultTitle(ok({ ...base, period })), `2026년 ${label} 예상 납부액`);
   }
+});
+
+/* ------------------------------------------------------------------ */
+/* 2027년 과세연도 — docs/2026-12-11-car-tax-2027.md 의 손계산과 대조     */
+/* ------------------------------------------------------------------ */
+
+describe("과세연도 선택과 한국시간 기본 연도", () => {
+  it("지원 연도는 2026·2027년이고 두 해 모두 연납 이자율이 확인된 상태다", () => {
+    assert.deepEqual([...CAR_TAX_YEARS], [2026, 2027]);
+    for (const year of CAR_TAX_YEARS) {
+      assert.equal(prepayInterestRate(year)?.verified, true, String(year));
+      assert.equal(prepayInterestRate(year)?.rate, 0.05, String(year));
+    }
+    assert.equal(LAST_VERIFIED_PREPAY_YEAR, 2027);
+    assert.equal(isCarTaxYear(2025), false);
+    assert.equal(isCarTaxYear(2028), false);
+  });
+
+  it("한국시간 12월 31일 23:59:59 까지는 2026년, 1월 1일 00:00:00 부터 2027년이다", () => {
+    assert.equal(defaultCarTaxYear(new Date("2026-12-31T23:59:59+09:00")), 2026);
+    assert.equal(defaultCarTaxYear(new Date("2027-01-01T00:00:00+09:00")), 2027);
+    // UTC 로는 아직 2026-12-31 15시다. 서버 시간대를 그대로 쓰면 9시간 동안 전년도가 나온다.
+    assert.equal(defaultCarTaxYear(new Date("2026-12-31T15:00:00Z")), 2027);
+    assert.equal(defaultCarTaxYear(new Date("2026-12-31T14:59:59Z")), 2026);
+  });
+
+  it("지원 범위 밖의 해에는 가장 가까운 지원 연도를 쓴다", () => {
+    assert.equal(defaultCarTaxYear(new Date("2025-06-01T12:00:00+09:00")), 2026);
+    assert.equal(defaultCarTaxYear(new Date("2027-12-31T23:59:59+09:00")), 2027);
+    assert.equal(defaultCarTaxYear(new Date("2028-01-01T00:00:00+09:00")), 2027);
+  });
+});
+
+describe("대표 차량 검산 — 1,998cc 비영업용 승용, 2018년 3월 최초 등록", () => {
+  // 연세액(경감 전) 1,998cc × 200원 = 399,600원, 기분세액 199,800원
+  const vehicle: CarTaxInput = {
+    usage: "nonBusiness",
+    vehicleType: "passenger",
+    displacementCc: 1998,
+    firstRegistrationDate: "2018-03-02",
+    period: "year",
+  };
+
+  it("2026년: 차령 9년 35% 경감 → 연세액 337,660원", () => {
+    const r = ok({ ...vehicle, year: 2026 });
+    assert.equal(r.annualBaseTax, 399_600);
+    assert.deepEqual(r.halves.map((h) => [h.vehicleAge, h.carTax, h.educationTax]), [
+      [9, 129_870, 38_960], // 199,800 × 65% = 129,870 · × 30% = 38,961 → 38,960
+      [9, 129_870, 38_960],
+    ]);
+    assert.equal(r.carTax, 259_740);
+    assert.equal(r.educationTax, 77_920);
+    assert.equal(r.subtotal, 337_660);
+    assert.equal(r.status, "confirmed");
+  });
+
+  it("2027년: 차령 10년 40% 경감 → 연세액 311,680원", () => {
+    const r = ok({ ...vehicle, year: 2027 });
+    assert.deepEqual(r.halves.map((h) => [h.vehicleAge, h.carTax, h.educationTax]), [
+      [10, 119_880, 35_960], // 199,800 × 60% = 119,880 · × 30% = 35,964 → 35,960
+      [10, 119_880, 35_960],
+    ]);
+    assert.equal(r.carTax, 239_760);
+    assert.equal(r.educationTax, 71_920);
+    assert.equal(r.subtotal, 311_680);
+    assert.equal(r.status, "confirmed");
+  });
+
+  it("1월 연납: 두 해 모두 334일/365일 × 5%, 확정 상태로 계산한다", () => {
+    const y2026 = ok({ ...vehicle, year: 2026, prepay: "jan" });
+    assert.equal(y2026.prepay?.deductiblePeriod.days, 334);
+    assert.equal(y2026.prepay?.dayBase, 365);
+    assert.equal(y2026.prepay?.carTaxDeduction, 11_880); // 259,740 × 334/365 × 5% = 11,883.9…
+    assert.equal(y2026.prepay?.educationTaxDeduction, 3_560); // 77,920 × 334/365 × 5% = 3,565.1…
+    assert.equal(y2026.finalPayable, 322_220);
+    assert.equal(y2026.status, "confirmed");
+
+    const y2027 = ok({ ...vehicle, year: 2027, prepay: "jan" });
+    assert.equal(y2027.prepay?.dueDate, "2027-01-31");
+    assert.equal(y2027.prepay?.deductiblePeriod.days, 334);
+    assert.equal(y2027.prepay?.dayBase, 365);
+    assert.equal(y2027.prepay?.carTaxDeduction, 10_960); // 239,760 × 334/365 × 5% = 10,969.8…
+    assert.equal(y2027.prepay?.educationTaxDeduction, 3_290); // 71,920 × 334/365 × 5% = 3,290.5…
+    assert.equal(y2027.finalPayable, 297_430);
+    assert.equal(y2027.status, "confirmed");
+    assert.deepEqual(y2027.verificationNotes, []);
+  });
+
+  it("하반기 등록(2018년 9월) 차량은 제1기분 차령이 한 살 적다", () => {
+    const late: CarTaxInput = { ...vehicle, firstRegistrationDate: "2018-09-10" };
+    const y2026 = ok({ ...late, year: 2026 });
+    assert.deepEqual(y2026.halves.map((h) => [h.vehicleAge, h.carTax, h.educationTax]), [
+      [8, 139_860, 41_950], // 199,800 × 70% · × 30% = 41,958 → 41,950
+      [9, 129_870, 38_960],
+    ]);
+    assert.equal(y2026.subtotal, 350_640);
+
+    const y2027 = ok({ ...late, year: 2027 });
+    assert.deepEqual(y2027.halves.map((h) => [h.vehicleAge, h.carTax, h.educationTax]), [
+      [9, 129_870, 38_960],
+      [10, 119_880, 35_960],
+    ]);
+    assert.equal(y2027.subtotal, 324_670);
+  });
+
+  it("2027년 신규등록 차량도 2027년 과세연도로 계산한다", () => {
+    const r = ok({ ...vehicle, year: 2027, firstRegistrationDate: "2027-01-04" });
+    assert.deepEqual(r.halves.map((h) => h.vehicleAge), [1, 1]);
+    assert.equal(r.subtotal, 519_480);
+  });
 });

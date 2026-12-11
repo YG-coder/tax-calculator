@@ -9,30 +9,61 @@ import { withParticle } from "../../korean.ts";
  * - 「지방세법 시행령」 제122조(영업용과 비영업용의 구분 및 차령 계산)
  * - 「지방세법 시행령」 제123조(자동차의 종류)
  * - 「지방세법 시행령」 제125조 제6항 — 연납 공제 이자율 100분의 5 (개정 2024. 12. 31.)
- *   [시행 2026. 7. 1.] [대통령령 제36445호, 2026. 6. 23., 타법개정]
+ *   [시행 2026. 12. 3.] [대통령령 제36878호, 2026. 12. 1., 타법개정]
  * - 지방교육세: 비영업용 승용자동차에 대한 자동차세액의 100분의 30
  *
- * 최근 점검일: 2026-09-01
+ * 최근 점검일: 2026-12-11
  *   2026-09-01 법 제128조 제3항의 계산식 표 원문(국가법령정보센터)을 직접 확인해
  *   6월·9월 연납 계산식과 윤년 분모(366일)를 확정하고 계산을 활성화했다.
+ *   2026-12-11 2027년 과세연도를 추가했다. 국가법령정보센터 개정 연혁에서 2025-12-31 이후
+ *   공포된 지방세법·시행령 개정 가운데 제127조(세율·차령 경감)·제151조(지방교육세)·
+ *   영 제125조 제6항(연납 이자율)을 바꾼 것이 없음을 확인했다. 근거와 미확인 범위:
+ *   docs/2026-12-11-car-tax-2027.md
  */
 
-export const CAR_TAX_YEAR = 2026;
-export const CAR_TAX_LAST_REVIEWED = "2026-09-01";
+/**
+ * 화면에서 고를 수 있는 과세연도. 법령으로 확인한 연도만 둔다.
+ * 새 연도를 넣을 때는 세율·차령 경감·지방교육세·연납 이자율을 다시 확인하고
+ * LAST_VERIFIED_PREPAY_YEAR 와 근거 문서를 함께 고친다.
+ */
+export const CAR_TAX_YEARS = [2026, 2027] as const;
+export type CarTaxYear = (typeof CAR_TAX_YEARS)[number];
+export const CAR_TAX_LAST_REVIEWED = "2026-12-11";
+
+export function isCarTaxYear(year: number): year is CarTaxYear {
+  return (CAR_TAX_YEARS as readonly number[]).includes(year);
+}
+
+const seoulYearFormatter = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Seoul", year: "numeric" });
+
+/**
+ * 기본 과세연도 — 한국시간의 올해. 지원 범위를 벗어나면 가장 가까운 지원 연도를 쓴다.
+ * 서버는 대개 UTC 로 돌기 때문에 getFullYear() 를 그대로 쓰면 1월 1일 0시~9시(한국시간)에
+ * 전년도가 나온다. 1월 연납(1월 16~31일)에 맞춰 새해 첫날부터 새 과세연도를 보여야 한다.
+ */
+export function defaultCarTaxYear(now: Date = new Date()): CarTaxYear {
+  const seoulYear = Number(seoulYearFormatter.format(now));
+  const first = CAR_TAX_YEARS[0];
+  const last = CAR_TAX_YEARS[CAR_TAX_YEARS.length - 1];
+  if (seoulYear <= first) return first;
+  if (seoulYear >= last) return last;
+  return seoulYear as CarTaxYear;
+}
 
 /**
  * 연납 공제 이자율을 실제로 확인한 마지막 과세연도.
  * 이 연도를 넘어서면 같은 이자율을 쓰되 결과에 "검증 필요" 상태를 붙인다.
  * 시행령을 다시 확인하면 이 값을 올린다.
  */
-export const LAST_VERIFIED_PREPAY_YEAR = 2026;
+export const LAST_VERIFIED_PREPAY_YEAR = 2027;
 
 /**
  * 「지방세법 시행령」 제125조 제6항 — 연납 공제 이자율.
  *
  * 과세연도별로 관리한다. 2020. 12. 31. 신설 당시에는 연도별 표(2025년 이후 100분의 3)였으나,
  * 2024. 12. 31. 개정으로 연도 구분이 삭제되고 100분의 5 단일값이 되었다.
- * 현행: 지방세법 시행령 [시행 2026. 7. 1.] [대통령령 제36445호] 제125조 제6항
+ * 현행: 지방세법 시행령 [시행 2026. 12. 3.] [대통령령 제36878호, 2026. 12. 1., 타법개정] 제125조 제6항.
+ * 2025. 12. 31. 이후의 개정(제36043호~제36878호) 가운데 제125조 제6항을 바꾼 것은 없다.
  *
  * 미래 연도에 시행령이 다시 개정되면 이 표를 갱신해야 한다.
  */
@@ -668,7 +699,7 @@ export function prepayDeductiblePeriod(
 export function calculateCarTax(input: CarTaxInput): CarTaxResult {
   const errors: string[] = [];
   const notes: string[] = [];
-  const year = input.year ?? CAR_TAX_YEAR;
+  const year = input.year ?? defaultCarTaxYear();
   const period: TaxPeriod = input.period ?? "year";
   const prepayTiming: PrepayTiming = input.prepay ?? "none";
 

@@ -234,9 +234,9 @@ export const CALCULATOR_META: Record<CalculatorSlug, ContentMeta> = {
         },
     },
     'car-tax-calculator': {
-        lastReviewed: '2026-09-01',
-        lastModified: '2026-12-08',
-        appliesTo: '2026년 지방세법 표준세율 기준 · 차령 경감·지방교육세·연납 공제(1·3·6·9월) 반영 · 조례 탄력세율과 지방세특례제한법 감면 미반영',
+        lastReviewed: '2026-12-11',
+        lastModified: '2026-12-11',
+        appliesTo: '2026·2027년 지방세법 표준세율 기준 · 차령 경감·지방교육세·연납 공제(1·3·6·9월) 반영 · 조례 탄력세율과 지방세특례제한법 감면 미반영',
         sources: [
             { label: '지방세법 제127조(과세표준과 세율)', url: law('지방세법', '제127조') },
             { label: '지방세법 제128조(납기와 징수방법)', url: law('지방세법', '제128조') },
@@ -297,7 +297,7 @@ export type GuideSlug = keyof typeof GUIDE_LAST_MODIFIED;
 export const STATIC_PAGE_LAST_MODIFIED = {
     '/': '2026-10-14',
     '/guide': '2026-09-01',
-    '/tax-calendar': '2026-09-01',
+    '/tax-calendar': '2026-12-11',
     '/about': '2026-10-14',
     '/privacy': '2026-10-03',
     '/terms': '2026-10-03',

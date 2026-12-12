@@ -211,11 +211,24 @@ describe("연납 공제 — 법 제128조 제3항, 영 제125조 제6항 (5%)", 
     assert.equal(r.carTax, 400_000);
     assert.equal(r.educationTax, 120_000);
     assert.equal(r.prepay?.deductiblePeriod.days, 334);
-    // 400,000 × 334/365 × 5% = 18,301.4 → 18,300
-    assert.equal(r.prepay?.carTaxDeduction, 18_300);
-    // 120,000 × 334/365 × 5% = 5,490.4 → 5,490
-    assert.equal(r.prepay?.educationTaxDeduction, 5_490);
-    assert.equal(r.finalPayable, 496_210);
+    // 대전시 연납 안내의 2,000cc 예시 (2025년과 2026년 모두 334일/365일, 5%)
+    // https://www.daejeon.go.kr/tax/TaxContentsHtmlView.do?menuSeq=4695
+    // 공제 후 본세 381,698.63… → 381,690원, 교육세 114,507 → 114,500원
+    assert.equal(r.prepay?.carTaxDeduction, 18_310);
+    assert.equal(r.prepay?.educationTaxDeduction, 5_500);
+    assert.equal(r.prepay?.totalDeduction, 23_810);
+    assert.equal(r.finalPayable, 496_190);
+  });
+
+  it("연납 후 본세에서 지방교육세를 다시 계산하고 9월에는 제2기분만 낸다", () => {
+    // 1,998cc의 기분별 본세 199,800원, 지방교육세 59,940원
+    for (const [prepay, due] of [
+      ["jan", 495_700], ["mar", 499_900], ["jun", 506_490], ["sep", 253_240],
+    ] as const) {
+      const r = ok({ ...base, prepay });
+      assert.equal(r.finalPayable, due, prepay);
+      assert.equal(r.prepay!.payableBeforeDeduction - r.prepay!.totalDeduction, due);
+    }
   });
 
   it("신청 시기가 늦을수록 공제액이 줄어든다 (지원 시기 기준)", () => {
@@ -888,8 +901,8 @@ describe("연납 6월·9월 — 법 제128조 제3항 계산식", () => {
     });
     assert.equal(r.educationTax, 0);
     assert.equal(r.prepay?.educationTaxDeduction, 0);
-    // 연세액 6,600 → 제2기분 3,300 × 5% = 165 → 10원 미만 절사 160
-    assert.equal(r.prepay?.carTaxDeduction, 160);
+    // 연세액 6,600 → 제2기분 3,300 − 165 = 3,135 → 3,130원 납부
+    assert.equal(r.prepay?.carTaxDeduction, 170);
   });
 
   it("과세기간을 기분으로 선택하면 연납 공제를 계산하지 않고 안내만 남긴다", () => {
@@ -1159,24 +1172,23 @@ describe("대표 차량 검산 — 1,998cc 비영업용 승용, 2018년 3월 최
   });
 
   it("1월 연납: 두 해 모두 334일/365일 × 5%, 확정 상태로 계산한다", () => {
-    // 예상액은 현행 계산 방식(자동차세·지방교육세 공제액을 각각 10원 미만 버림)에 따른 값이다.
-    // 지방교육세를 공제 후 자동차세액 × 30%로 구하면 322,210원·297,440원이 된다. 어느 쪽이 실제 고지와
-    // 같은지는 공식 산출 예시로 확정하지 못했다 — docs/2026-12-11-car-tax-2027.md ‘끝수 처리 결론’.
+    // 공제 후 본세와 그 본세의 30%를 각각 10원 단위로 내린다.
+    // 2026년 247,850 + 74,350, 2027년 228,790 + 68,630.
     const y2026 = ok({ ...vehicle, year: 2026, prepay: "jan" });
     assert.equal(y2026.prepay?.deductiblePeriod.days, 334);
     assert.equal(y2026.prepay?.dayBase, 365);
-    assert.equal(y2026.prepay?.carTaxDeduction, 11_880); // 259,740 × 334/365 × 5% = 11,883.9…
-    assert.equal(y2026.prepay?.educationTaxDeduction, 3_560); // 77,920 × 334/365 × 5% = 3,565.1…
-    assert.equal(y2026.finalPayable, 322_220);
+    assert.equal(y2026.prepay?.carTaxDeduction, 11_890);
+    assert.equal(y2026.prepay?.educationTaxDeduction, 3_570);
+    assert.equal(y2026.finalPayable, 322_200);
     assert.equal(y2026.status, "confirmed");
 
     const y2027 = ok({ ...vehicle, year: 2027, prepay: "jan" });
     assert.equal(y2027.prepay?.dueDate, "2027-01-31");
     assert.equal(y2027.prepay?.deductiblePeriod.days, 334);
     assert.equal(y2027.prepay?.dayBase, 365);
-    assert.equal(y2027.prepay?.carTaxDeduction, 10_960); // 239,760 × 334/365 × 5% = 10,969.8…
-    assert.equal(y2027.prepay?.educationTaxDeduction, 3_290); // 71,920 × 334/365 × 5% = 3,290.5…
-    assert.equal(y2027.finalPayable, 297_430);
+    assert.equal(y2027.prepay?.carTaxDeduction, 10_970);
+    assert.equal(y2027.prepay?.educationTaxDeduction, 3_290);
+    assert.equal(y2027.finalPayable, 297_420);
     assert.equal(y2027.status, "confirmed");
     assert.deepEqual(y2027.verificationNotes, []);
   });

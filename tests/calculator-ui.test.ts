@@ -109,7 +109,7 @@ test('자동차세: 기본 과세연도와 연도 전환이 차령·결과에 �
  assert.match(jan.text(),/2026년 연간 예상 납부액/);assert.match(jan.text(),/337,660원/);assert.doesNotMatch(jan.text(),/311,680원/);
  // 다시 2027년 + 1월 연납: 확정 상태로 계산하고 가정 계산 안내가 없다.
  jan.pick(2027);jan.view.change('prepay','jan');
- assert.match(jan.text(),/297,430원/);assert.doesNotMatch(jan.text(),/확인되지 않았습니다/);
+ assert.match(jan.text(),/297,420원/);assert.doesNotMatch(jan.text(),/확인되지 않았습니다/);
  inspectCopy(jan.view.html(),'자동차세 2027');
 });
 

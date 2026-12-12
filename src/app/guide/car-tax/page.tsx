@@ -168,7 +168,7 @@ export default function CarTaxGuidePage() {
                         <p className="mb-2 font-semibold text-slate-800">예시 · 2,000cc 비영업용 신차 (연세액 40만원)</p>
                         <ul className="space-y-1 text-slate-600">
                             <li>자동차세 400,000원 + 지방교육세 120,000원 = 520,000원</li>
-                            <li>1월 연납: 23,790원 공제 → 496,210원</li>
+                            <li>1월 연납(평년): 23,810원 공제 → 496,190원 (자동차세 381,690원 + 지방교육세 114,500원)</li>
                             <li>6월 연납: 13,000원 공제 → 507,000원 (연세액 전액 납부)</li>
                             <li>9월 연납: 6,500원 공제 → 253,500원 (제2기분만 납부)</li>
                         </ul>

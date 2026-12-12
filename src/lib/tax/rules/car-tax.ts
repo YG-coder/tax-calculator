@@ -945,8 +945,17 @@ export function calculateCarTax(input: CarTaxInput): CarTaxResult {
       const appliedRate = Math.min(rateInfo.rate, PREPAY_DEDUCTION_CAP_RATE);
       const factor = periodRatio * appliedRate;
 
-      const carTaxDeduction = floorTo10(baseCarTax * factor);
-      const educationTaxDeduction = floorTo10(baseEducationTax * factor);
+      // 지방세법 §128③, §151①7, 지방세기본법 §59. 공제 후 납부할 본세에서
+      // 끝수를 처리한다. 6·9월은 제2기분만 공제 대상이므로 제1기분은 그대로 둔다.
+      // 백분율과 일수를 정수로 곱한 뒤 나눠 정확히 10원 단위인 값을 보호한다.
+      const denominator = (dayBase ?? 1) * 100;
+      const numerator = (dayBase === null ? 1 : p.days) * Math.round(appliedRate * 100);
+      const carTaxDue = floorTo10((baseCarTax * (denominator - numerator)) / denominator);
+      const educationTaxDue = hasEducationTax(input)
+        ? floorTo10(carTaxDue * EDUCATION_TAX_RATE)
+        : 0;
+      const carTaxDeduction = baseCarTax - carTaxDue;
+      const educationTaxDeduction = baseEducationTax - educationTaxDue;
       const totalDeduction = carTaxDeduction + educationTaxDeduction;
 
       const payableBeforeDeduction =
@@ -1119,7 +1128,9 @@ export function calculateCarTax(input: CarTaxInput): CarTaxResult {
     );
   }
   notes.push(
-    "10원 미만 절사는 기분세액·지방교육세·연납 공제액 각 단계에서 적용했습니다. 단계별 절사인지 최종 세액 절사인지는 근거 조문을 특정하지 못했고, 지자체 공식 계산예시(지방교육세 35,946원 → 35,940원)로 확인한 범위입니다.",
+    prepay
+      ? "연납 공제를 뺀 자동차세에서 10원 미만을 버립니다. 지방교육세 대상이면 이 본세의 30%에서 다시 10원 미만을 버립니다. 표시된 공제액에는 지방교육세 감소분도 포함됩니다."
+      : "자동차세와 지방교육세는 각 기분별로 10원 미만을 버려 표시합니다.",
   );
   if (halves.some((h) => h.belowMinLevy)) {
     notes.push("일할계산 결과가 2천원 미만이어서 「지방세법」 제130조 제4항에 따라 징수하지 않는 것으로 처리했습니다.");

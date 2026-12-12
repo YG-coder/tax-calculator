@@ -128,7 +128,7 @@ export default function GiftTaxCalculatorPage() {
                 <li className="flex justify-between text-sm"><span className="text-slate-600">증여재산공제</span><span className="font-bold text-slate-700 tabular-nums">−{fmt(deductNum)} 원</span></li>
                 <li className="flex justify-between text-sm"><span className="text-slate-600">과세표준</span><span className="font-bold text-slate-800 tabular-nums">{fmt(taxBase)} 원</span></li>
                 <li className="flex justify-between text-sm pt-3 border-t border-slate-100">
-                  <span className="font-bold text-slate-800">증여세 (산출세액)</span>
+                  <span className="font-bold text-slate-800">{belowMinimum ? '증여세 (과세최저한 적용)' : '증여세 (산출세액)'}</span>
                   <span className="font-bold text-blue-600 tabular-nums">{fmt(tax)} 원</span>
                 </li>
                 <li className="flex justify-between text-sm">

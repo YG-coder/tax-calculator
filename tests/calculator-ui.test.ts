@@ -49,7 +49,7 @@ test('증여세 화면은 과세표준 50만원 미만에서 과세표준은 그
  const {default:C}=load('src/app/gift-tax-calculator/GiftTaxClient.tsx');const view=uiHarness(C);
  view.change('gift-amount','50499999');let html=view.html();
  assert.match(html,/증여세 없음/);assert.match(html,/과세표준 499,999원이 50만원 미만이므로 증여세를 부과하지 않습니다/);
- assert.match(html,/증여세 \(산출세액\)<\/span><span[^>]*>0 원/);assert.doesNotMatch(html,/49,999/);assert.doesNotMatch(html,/48,499/);
+ assert.match(html,/증여세 \(과세최저한 적용\)<\/span><span[^>]*>0 원/);assert.doesNotMatch(html,/49,999/);assert.doesNotMatch(html,/48,499/);
  view.change('gift-amount','50500000');html=view.html();
  assert.doesNotMatch(html,/증여세 없음/);assert.match(html,/증여세 \(산출세액\)<\/span><span[^>]*>50,000 원/);assert.match(html,/과세표준 500,000원 기준/);
  view.change('gift-amount','50500001');html=view.html();

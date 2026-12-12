@@ -276,7 +276,7 @@ describe("승합·화물·특수자동차", () => {
 });
 
 describe("일할계산 — 법 제130조", () => {
-  it("신규등록: 2026-04-15 등록 차량의 제1기분은 77/181일", () => {
+  it("신규등록: 2026-04-15 등록 차량의 제1기분은 연세액의 77/365", () => {
     const r = ok({
       ...base,
       displacementCc: 2000,
@@ -284,9 +284,41 @@ describe("일할계산 — 법 제130조", () => {
       period: "first",
       prorate: { kind: "newRegistration", date: "2026-04-15" },
     });
-    assert.deepEqual(r.halves[0].prorate, { usedDays: 77, totalDays: 181 });
-    // 200,000 × 77/181 = 85,082.8 → 85,080
-    assert.equal(r.carTax, 85_080);
+    assert.deepEqual(r.halves[0].prorate, { usedDays: 77, totalDays: 365 });
+    // 시행령 §126: 400,000 × 77/365 = 84,383.56…
+    assert.equal(r.carTax, 84_380);
+    assert.equal(r.educationTax, 25_310);
+  });
+
+  it("2년차 3월 말소는 연세액 기준, 환급은 연간 납부액 기준", () => {
+    const r = ok({ ...base, displacementCc: 2000, alreadyPaid: 520_000,
+      prorate: { kind: "deregistration", date: "2026-03-31" } });
+    assert.equal(r.carTax, 98_630);
+    assert.equal(r.educationTax, 29_580);
+    assert.equal(r.refund?.estimatedRefund, 391_790);
+  });
+
+  it("3년차부터는 경감한 기분세액에 기분별 일수를 적용", () => {
+    const r = ok({ ...base, displacementCc: 2000, firstRegistrationDate: "2024-03-01",
+      prorate: { kind: "deregistration", date: "2026-03-31" } });
+    assert.equal(r.carTax, 94_470); // 190,000 × 90/181
+  });
+
+  it("기분 경계에서 말소일과 신규등록일은 각각 포함", () => {
+    for (const year of [2026, 2027] as const) {
+      const input = { ...base, year, displacementCc: 2000, firstRegistrationDate: year + "-01-02" };
+      const end = ok({ ...input, prorate: { kind: "deregistration", date: year + "-06-30" } });
+      assert.equal(end.carTax, 198_350);
+      const start = ok({ ...input, firstRegistrationDate: year + "-07-01",
+        prorate: { kind: "newRegistration", date: year + "-07-01" } });
+      assert.equal(start.carTax, 201_640);
+    }
+  });
+
+  it("4월 등록 뒤 2기분은 온전히 보유하므로 연세액의 절반", () => {
+    const r = ok({ ...base, displacementCc: 2000, firstRegistrationDate: "2026-04-15",
+      prorate: { kind: "newRegistration", date: "2026-04-15" } });
+    assert.equal(r.carTax, 284_380);
   });
 
   it("신규등록: 등록 이전 기분은 세액이 0이다", () => {

@@ -12,7 +12,7 @@ import { withParticle } from "../../korean.ts";
  *   [시행 2026. 12. 3.] [대통령령 제36878호, 2026. 12. 1., 타법개정]
  * - 지방교육세: 비영업용 승용자동차에 대한 자동차세액의 100분의 30
  *
- * 최근 점검일: 2026-12-11
+ * 최근 점검일: 2026-12-12
  *   2026-09-01 법 제128조 제3항의 계산식 표 원문(국가법령정보센터)을 직접 확인해
  *   6월·9월 연납 계산식과 윤년 분모(366일)를 확정하고 계산을 활성화했다.
  *   2026-12-11 2027년 과세연도를 추가했다. 국가법령정보센터 개정 연혁에서 2025-12-31 이후
@@ -28,7 +28,7 @@ import { withParticle } from "../../korean.ts";
  */
 export const CAR_TAX_YEARS = [2026, 2027] as const;
 export type CarTaxYear = (typeof CAR_TAX_YEARS)[number];
-export const CAR_TAX_LAST_REVIEWED = "2026-12-11";
+export const CAR_TAX_LAST_REVIEWED = "2026-12-12";
 
 export function isCarTaxYear(year: number): year is CarTaxYear {
   return (CAR_TAX_YEARS as readonly number[]).includes(year);
@@ -803,7 +803,11 @@ export function calculateCarTax(input: CarTaxInput): CarTaxResult {
 
     if (proration && prorateMs !== null) {
       const win = halfWindows[half];
-      const totalDays = inclusiveDays(win.start, win.end);
+      // 법 §130①은 등록·말소일이 속한 기분만 일할계산한다.
+      // 시행령 §126: 원칙은 연세액, 차령 경감 대상만 경감 후 기분세액을 쓴다.
+      const eventInHalf = prorateMs >= win.start && prorateMs <= win.end;
+      const annualBasis = eventInHalf && discountPercent === 0;
+      const totalDays = annualBasis ? (isLeapYear(year) ? 366 : 365) : inclusiveDays(win.start, win.end);
       let usedDays: number;
       if (proration.kind === "newRegistration") {
         // 등록일 ~ 기분 말일
@@ -813,7 +817,7 @@ export function calculateCarTax(input: CarTaxInput): CarTaxResult {
         usedDays = prorateMs < win.start ? 0 : inclusiveDays(win.start, Math.min(prorateMs, win.end));
       }
       prorateInfo = { usedDays, totalDays };
-      afterProrate = (afterAge * usedDays) / totalDays;
+      afterProrate = ((annualBasis ? base.annual : afterAge) * usedDays) / totalDays;
     }
 
     const carTaxBeforeProrate = floorTo10(afterAge);
@@ -1032,7 +1036,8 @@ export function calculateCarTax(input: CarTaxInput): CarTaxResult {
     if (h.vehicleAge !== null && h.ageDiscountRate > 0) {
       steps.push({
         label: `② 제${h.half}기분 차령 경감`,
-        expression: `${h.baseHalfTax.toLocaleString("ko-KR")}원 − (${h.baseHalfTax.toLocaleString("ko-KR")}원 × 5% × (${h.vehicleAge} − 2)) = 경감률 ${(h.ageDiscountRate * 100).toFixed(0)}%`,
+        expression: `${h.baseHalfTax.toLocaleString("ko-KR")}원 − (${h.baseHalfTax.toLocaleString("ko-KR")}원 × 5% × (${h.vehicleAge} − 2)) = 경감률 ${(h.ageDiscountRate * 100).toFixed(0)}%` +
+          (h.prorate ? `, 경감 후 금액 × ${h.prorate.usedDays}일 / ${h.prorate.totalDays}일` : ""),
         value: `${h.carTax.toLocaleString("ko-KR")}원`,
       });
     } else {
@@ -1040,7 +1045,7 @@ export function calculateCarTax(input: CarTaxInput): CarTaxResult {
         label: `② 제${h.half}기분 자동차세`,
         expression:
           h.prorate && h.prorate.usedDays !== h.prorate.totalDays
-            ? `${h.baseHalfTax.toLocaleString("ko-KR")}원 × ${h.prorate.usedDays}일 / ${h.prorate.totalDays}일 (일할계산)`
+            ? `${(h.prorate.totalDays > SECOND_HALF_DAY_BASE ? base.annual : h.baseHalfTax).toLocaleString("ko-KR")}원 × ${h.prorate.usedDays}일 / ${h.prorate.totalDays}일 (일할계산)`
             : `연세액 ÷ 2 (10원 미만 절사)`,
         value: `${h.carTax.toLocaleString("ko-KR")}원`,
       });

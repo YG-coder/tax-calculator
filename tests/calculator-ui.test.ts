@@ -61,7 +61,7 @@ test('상속세 화면은 과세표준 50만원 미만에서 과세표준은 그
  const {default:C}=load('src/app/inheritance-tax-calculator/InheritanceTaxClient.tsx');const view=uiHarness(C);
  view.change('estate','505499999');view.change('debts','5000000');let html=view.html();
  assert.match(html,/상속세 없음/);assert.match(html,/과세표준 499,999원이 50만원 미만이므로 상속세를 부과하지 않습니다/);
- assert.match(html,/예상 상속세 \(산출세액\)<\/span><span[^>]*>0 원/);assert.doesNotMatch(html,/49,999/);
+ assert.match(html,/예상 상속세 \(과세최저한 적용\)<\/span><span[^>]*>0 원/);assert.doesNotMatch(html,/49,999/);
  view.change('estate','505500000');html=view.html();
  assert.doesNotMatch(html,/상속세 없음/);assert.match(html,/예상 상속세 \(산출세액\)<\/span><span[^>]*>50,000 원/);assert.match(html,/과세표준 500,000원 기준/);
  view.change('estate','505500001');html=view.html();

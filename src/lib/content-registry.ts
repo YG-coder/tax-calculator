@@ -188,6 +188,7 @@ export const CALCULATOR_META: Record<CalculatorSlug, ContentMeta> = {
         lastReviewed: '2026-08-24',
         appliesTo: '2026년 상속세 누진세율 · 일괄공제·배우자공제·채무공제만 반영',
         sources: [
+            { label: '상속세 및 증여세법 제25조(상속세의 과세표준 및 과세최저한)', url: law('상속세 및 증여세법', '제25조') },
             { label: '상속세 및 증여세법 제26조(세율)', url: law('상속세 및 증여세법', '제26조') },
             { label: '상속세 및 증여세법 제19조(배우자 상속공제)', url: law('상속세 및 증여세법', '제19조') },
             { label: '상속세 및 증여세법 제21조(일괄공제)', url: law('상속세 및 증여세법', '제21조') },
@@ -239,8 +240,8 @@ export const CALCULATOR_META: Record<CalculatorSlug, ContentMeta> = {
         },
     },
     'car-tax-calculator': {
-        lastReviewed: '2026-12-11',
-        lastModified: '2026-12-11',
+        lastReviewed: '2026-12-12',
+        lastModified: '2026-12-12',
         appliesTo: '2026·2027년 지방세법 표준세율 기준 · 차령 경감·지방교육세·연납 공제(1·3·6·9월) 반영 · 조례 탄력세율과 지방세특례제한법 감면 미반영',
         sources: [
             { label: '지방세법 제127조(과세표준과 세율)', url: law('지방세법', '제127조') },
@@ -248,6 +249,7 @@ export const CALCULATOR_META: Record<CalculatorSlug, ContentMeta> = {
             { label: '지방세법 제130조(수시부과 시의 세액계산)', url: law('지방세법', '제130조') },
             { label: '지방세법 시행령 제122조(영업용과 비영업용의 구분 및 차령 계산)', url: law('지방세법 시행령', '제122조') },
             { label: '지방세법 시행령 제125조(연납 공제)', url: law('지방세법 시행령', '제125조') },
+            { label: '지방세법 시행령 제126조(일할계산방법)', url: law('지방세법 시행령', '제126조') },
             { label: '위택스 자동차세 조회·연납 신청·납부', url: 'https://www.wetax.go.kr' },
         ],
         confirmation: {

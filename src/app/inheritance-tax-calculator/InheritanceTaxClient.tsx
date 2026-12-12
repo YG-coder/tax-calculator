@@ -247,10 +247,10 @@ export default function InheritanceTaxCalculatorPage() {
                 <li className="flex justify-between text-sm"><span className="text-slate-600">배우자 상속공제</span><span className="font-bold text-slate-700 tabular-nums">−{fmt(Math.floor(spouseDeduct))} 원</span></li>
                 <li className="flex justify-between text-sm"><span className="text-slate-600">과세표준</span><span className="font-bold text-slate-800 tabular-nums">{fmt(taxBase)} 원</span></li>
                 <li className="flex justify-between text-sm pt-3 border-t border-slate-100">
-                  <span className="font-bold text-slate-800">예상 상속세 (산출세액)</span>
+                  <span className="font-bold text-slate-800">{belowMinimum ? '예상 상속세 (과세최저한 적용)' : '예상 상속세 (산출세액)'}</span>
                   <span className="font-bold text-blue-600 tabular-nums">{fmt(totalTax)} 원</span>
                 </li>
-                <li className="flex justify-between text-sm"><span className="text-slate-600">기한 내 신고 시 신고세액공제 3%</span><span className="font-bold text-emerald-600 tabular-nums">−{fmt(filingCredit)} 원</span></li>
+                <li className="flex justify-between text-sm"><span className="text-slate-600">기한 내 신고 시 신고세액공제 3%</span><span className="font-bold text-emerald-600 tabular-nums">{filingCredit > 0 ? '−' : ''}{fmt(filingCredit)} 원</span></li>
                 <li className="flex justify-between text-sm">
                   <span className="font-bold text-slate-800">신고세액공제 적용 후</span>
                   <span className="font-bold text-slate-900 tabular-nums">{fmt(totalTax - filingCredit)} 원</span>

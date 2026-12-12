@@ -425,7 +425,7 @@ export default function CarTaxClient({ initialYear = defaultCarTaxYear() }: { in
               </div>
             )}
             <p id="prorate-help" className="text-xs text-slate-500">
-              매매·증여에 따른 승계취득(양도·양수)은 지원하지 않습니다. 일할계산과 연납은 함께 계산하지 않습니다.
+              등록·말소일이 속한 기분은 연세액에 해당 기분의 보유 일수를 곱하고 연간 일수로 나눕니다. 차령 3년 이상으로 경감받는 비영업용 승용차는 경감 후 기분세액과 해당 기분의 총일수를 씁니다. 매매·증여에 따른 승계취득(양도·양수)은 지원하지 않습니다. 일할계산과 연납은 함께 계산하지 않습니다.
             </p>
           </div>
 
@@ -665,7 +665,7 @@ export default function CarTaxClient({ initialYear = defaultCarTaxYear() }: { in
                 note: step.expression,
               }))}
               footer={[
-                "근거: 지방세법 제127조·제128조·제130조, 같은 법 시행령 제122조·제125조",
+                "근거: 지방세법 제127조·제128조·제130조, 같은 법 시행령 제122조·제125조·제126조",
                 "이 결과는 참고용입니다. 실제 부과·납부 세액은 위택스 또는 관할 지방자치단체에서 확인하세요.",
                 "taxsim.kr 자동차세 계산기",
               ]}

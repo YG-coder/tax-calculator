@@ -9,6 +9,7 @@
 //   계산기를 추가하고 여기 항목을 빠뜨리면 타입 검사에서 빌드가 실패한다.
 
 import type { CalculatorSlug } from './calculators';
+import { FREELANCER_LAST_REVIEWED } from './tax/rules/freelancer.ts';
 import { YEAR_END_2026 } from './tax/config/verified/year-end-2026.ts';
 
 /**
@@ -76,6 +77,7 @@ const SEOUL_ETAX_LINK: OfficialLink = { label: '서울시 이택스', site: 'seo
 export const CALCULATOR_META: Record<CalculatorSlug, ContentMeta> = {
     'vat-calculator': {
         lastReviewed: '2026-08-24',
+        lastModified: '2026-12-23',
         appliesTo: '2026년 부가가치세율 10% 기준',
         sources: [
             { label: '부가가치세법 제30조(세율)', url: law('부가가치세법', '제30조') },
@@ -88,6 +90,7 @@ export const CALCULATOR_META: Record<CalculatorSlug, ContentMeta> = {
     },
     'income-tax-calculator': {
         lastReviewed: '2026-08-24',
+        lastModified: '2026-12-24',
         appliesTo: '2026년 종합소득세 기본세율(6~45%) 기준',
         sources: [
             { label: '소득세법 제55조(세율)', url: law('소득세법', '제55조') },
@@ -99,14 +102,20 @@ export const CALCULATOR_META: Record<CalculatorSlug, ContentMeta> = {
         },
     },
     'freelancer-tax-calculator': {
-        lastReviewed: '2026-08-24',
-        appliesTo: '사업소득 원천징수 3% + 지방소득세 0.3% 기준',
+        lastReviewed: FREELANCER_LAST_REVIEWED,
+        appliesTo: '2025~2027년 지급분 · 소득세 3%(2027년 지급분부터 일반 인적용역 2%) + 지방소득세(소득세의 10%)',
         sources: [
             { label: '소득세법 제129조(원천징수세율)', url: law('소득세법', '제129조') },
+            { label: '소득세법 개정문(법률 제22151호, 2026. 12. 22. 공포)과 부칙 제16조', url: 'https://www.law.go.kr/LSW/lsRvsDocListP.do?chrClsCd=010102&lsId=001565' },
+            { label: '소득세법 제144조(사업소득 원천징수 방법)', url: law('소득세법', '제144조') },
+            { label: '소득세법 제86조(소액 부징수)', url: law('소득세법', '제86조') },
+            { label: '소득세법 시행령 제149조의3(소액 부징수의 예외)', url: law('소득세법 시행령', '제149조의3') },
             { label: '지방세법 제103조의13(특별징수)', url: law('지방세법', '제103조의13') },
+            { label: '소득세법 제73조(과세표준확정신고의 예외)', url: law('소득세법', '제73조') },
+            { label: '조세특례제한법 제86조의3(노란우산공제 소득공제)', url: law('조세특례제한법', '제86조의3') },
         ],
         confirmation: {
-            text: '이미 원천징수된 3.3%는 대금을 받는 사람이 다시 내는 세금이 아닙니다. 실제로 떼인 금액은 홈택스의 원천징수 내역에서 확인하고, 최종 세액은 5월 종합소득세 신고서의 금액이 기준입니다.',
+            text: '이미 원천징수된 세금은 대금을 받는 사람이 다시 내는 세금이 아닙니다. 실제로 떼인 금액은 홈택스의 원천징수 내역에서 확인하고, 최종 세액은 5월 종합소득세 신고서의 금액이 기준입니다.',
             links: [{ label: '원천징수 내역 확인 · 홈택스', site: 'hometax' }],
         },
     },
@@ -278,11 +287,11 @@ export const CALCULATOR_META: Record<CalculatorSlug, ContentMeta> = {
  * 실제로 내용을 고친 날짜만 적는다. 빌드할 때마다 오늘 날짜로 밀지 않는다.
  */
 export const GUIDE_LAST_MODIFIED = {
-    'freelancer-tax': '2026-05-05',
+    'freelancer-tax': '2026-12-24',
     'vat-filing': '2026-07-22',
-    'income-tax-may': '2026-05-05',
+    'income-tax-may': '2026-12-24',
     'simplified-vs-general-vat': '2026-07-20',
-    'freelancer-refund': '2026-06-13',
+    'freelancer-refund': '2026-12-24',
     'business-registration': '2026-06-13',
     'one-house-exemption': '2026-06-13',
     'withholding-year-end': '2026-10-14',
@@ -302,11 +311,11 @@ export const GUIDE_LAST_MODIFIED = {
 export type GuideSlug = keyof typeof GUIDE_LAST_MODIFIED;
 
 export const STATIC_PAGE_LAST_MODIFIED = {
-    '/': '2026-10-14',
+    '/': '2026-12-23',
     '/guide': '2026-09-01',
     '/tax-calendar': '2026-12-11',
-    '/about': '2026-10-14',
+    '/about': '2026-12-23',
     '/privacy': '2026-10-03',
-    '/terms': '2026-10-03',
+    '/terms': '2026-12-23',
     '/contact': '2026-04-24',
 } as const;

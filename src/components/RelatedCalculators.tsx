@@ -15,7 +15,7 @@ interface Props {
 const ALL_CALCS: RelatedItem[] = [
   { href: '/vat-calculator',              label: '부가세 계산기',        emoji: '🧾' },
   { href: '/income-tax-calculator',       label: '종합소득세 계산기',     emoji: '📊' },
-  { href: '/freelancer-tax-calculator',   label: '프리랜서 3.3% 계산기', emoji: '💻' },
+  { href: '/freelancer-tax-calculator',   label: '프리랜서 원천징수 계산기', emoji: '💻' },
   { href: '/capital-gains-tax-calculator',label: '양도소득세 계산기',     emoji: '🏠' },
   { href: '/property-tax-calculator',    label: '재산세 계산기',         emoji: '🏡' },
   { href: '/comprehensive-real-estate-tax-calculator', label: '종합부동산세 계산기', emoji: '🏢' },

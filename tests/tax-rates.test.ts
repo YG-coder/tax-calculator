@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { basicIncomeTax, inheritanceGiftTax, isBelowInheritanceGiftMinimum, localIncomeTax } from '../src/lib/tax/rules/rates.ts';
 import { splitVat, vatOnInclusiveAmount } from '../src/lib/tax/rules/vat.ts';
-import { freelancerWithholding } from '../src/lib/tax/rules/freelancer.ts';
+import { freelancerRate, freelancerWithholding } from '../src/lib/tax/rules/freelancer.ts';
 import { calcPropertyTax } from '../src/app/property-tax-calculator/calc.ts';
 
 test('소득세 기본세율 경계값 (소득세법 §55)', () => {
@@ -106,12 +106,14 @@ test('부가세 별도: 세액 = floor(공급가액 / 10), 큰 금액과 0·음�
 });
 
 test('프리랜서 3.3% (소득세법 §129)', () => {
-    const r = freelancerWithholding(1_000_000);
+    const rate2026 = freelancerRate('2026-12-31', 'general');
+    assert.ok(rate2026);
+    const r = freelancerWithholding(1_000_000, rate2026);
     assert.equal(r.incomeTax, 30_000);
     assert.equal(r.localTax, 3_000);
     assert.equal(r.totalTax, 33_000);
     assert.equal(r.net, 967_000);
-    assert.deepEqual(freelancerWithholding(0), { incomeTax: 0, localTax: 0, totalTax: 0, net: 0 });
+    assert.deepEqual(freelancerWithholding(0, rate2026), { incomeTax: 0, localTax: 0, totalTax: 0, net: 0 });
 });
 
 test('재산세: 공정시장가액비율 구간과 1주택 특례', () => {

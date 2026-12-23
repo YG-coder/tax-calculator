@@ -7,7 +7,7 @@ export const SITE = {
     operatorName: 'Incomelab',
     operatorEmail: 'support@taxsim.kr',
     description:
-        '부가세, 종합소득세, 원천징수, 프리랜서 3.3%, 양도소득세, 증여세, 상속세를 쉽게 계산할 수 있는 무료 세금 계산기입니다.',
+        '부가세, 종합소득세, 근로소득·프리랜서 원천징수, 양도소득세, 증여세, 상속세를 쉽게 계산할 수 있는 무료 세금 계산기입니다.',
 } as const;
 
 export const BASE_URL = SITE.url;

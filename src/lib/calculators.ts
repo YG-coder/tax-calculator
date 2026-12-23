@@ -30,8 +30,8 @@ export const CALCULATORS = [
   },
   {
     slug: 'freelancer-tax-calculator',
-    title: '프리랜서 3.3% 계산기',
-    description: '원천징수 3.3% 세금과 실수령액을 즉시 확인.',
+    title: '프리랜서 원천징수 계산기',
+    description: '지급일·소득 유형에 맞는 원천징수(3.3%·2.2%)와 실수령액 계산.',
     emoji: '💻',
     enabled: true,
     audiences: ['business'],
@@ -166,7 +166,7 @@ export const POPULAR_CALCULATORS = ENABLED_CALCULATORS
 /** 상황별 탐색 분류. 표시 순서는 이 배열 순서를 따른다. */
 export const AUDIENCE_GROUPS: { key: Audience; label: string; hint: string }[] = [
   { key: 'employee', label: '직장인', hint: '월급에서 떼는 세금과 비과세 수당' },
-  { key: 'business', label: '프리랜서·사업자', hint: '3.3% 원천징수부터 부가세·종합소득세까지' },
+  { key: 'business', label: '프리랜서·사업자', hint: '원천징수부터 부가세·종합소득세까지' },
   { key: 'realEstate', label: '부동산', hint: '보유할 때와 팔 때 내는 세금' },
   { key: 'car', label: '자동차', hint: '자동차세와 연납 공제' },
   { key: 'inheritance', label: '상속·증여', hint: '물려주거나 물려받을 때' },

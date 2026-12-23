@@ -57,6 +57,8 @@ export default function IncomeTaxMayGuidePage() {
           <p className="mt-3">
             <strong>근로소득만 있고 한 회사에서 연말정산을 끝낸 직장인</strong>은 별도 신고 의무가 없습니다.
             다만 의료비·기부금 등 연말정산에서 누락한 항목이 있다면 5월에 추가 신고로 환급받을 수 있습니다.
+            직전 연도 수입금액이 7,500만 원 미만인 보험모집인·방문판매원·음료품 배달 판매원도 소속 회사에서 연말정산을 마쳤고 다른
+            소득이 없으면 신고하지 않아도 됩니다.
           </p>
         </section>
 
@@ -151,7 +153,7 @@ export default function IncomeTaxMayGuidePage() {
             </div>
             <div className="rounded-xl border border-slate-100 p-4">
               <p className="font-semibold text-slate-800 mb-1">노란우산공제 (사업소득자 한정)</p>
-              <p>사업소득에서 직접 차감 (연 200만~500만 원 한도, 소득별 차등). 환급 효과 매우 큼.</p>
+              <p>그해 낸 부금과 한도 중 적은 금액을 사업소득금액에서 뺍니다. 한도는 사업소득금액 4천만 원 이하 600만 원, 6천만 원 이하 500만 원, 1억 원 이하 400만 원, 1억 원 초과 200만 원입니다.</p>
             </div>
             <div className="rounded-xl border border-slate-100 p-4">
               <p className="font-semibold text-slate-800 mb-1">기부금 세액공제</p>
@@ -171,7 +173,7 @@ export default function IncomeTaxMayGuidePage() {
         <section>
           <h2 className="text-lg font-bold text-slate-800 mb-2">자주 하는 실수 8가지</h2>
           <ol className="list-decimal pl-5 space-y-2 mt-2">
-            <li><strong>5월 31일을 넘김</strong> — 무신고가산세 20% + 납부지연가산세 부과.</li>
+            <li><strong>5월 31일을 넘김</strong> — 내야 할 세액의 20%를 기본으로 하는 무신고가산세와 납부지연가산세가 붙을 수 있음. 6개월 안에 스스로 신고하면 시기에 따라 무신고가산세 감면.</li>
             <li><strong>현금 매출 누락</strong> — 홈택스에 안 잡혀도 본인이 추가해야 함.</li>
             <li><strong>두 군데 근로소득 합산 안 함</strong> — 회사 1곳 연말정산만으로 끝났다고 착각.</li>
             <li><strong>경비 영수증 미보관</strong> — 카드 내역만으로 부족할 수 있음.</li>
@@ -235,7 +237,7 @@ export default function IncomeTaxMayGuidePage() {
             </li>
             <li>
               <Link href="/freelancer-tax-calculator" className="text-blue-700 underline font-semibold">
-                → 프리랜서 3.3% 계산기
+                → 프리랜서 원천징수 계산기
               </Link>
               <span className="text-slate-600"> · 1년치 원천징수액 가늠</span>
             </li>

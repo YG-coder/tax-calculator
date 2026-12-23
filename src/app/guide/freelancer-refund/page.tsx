@@ -43,15 +43,19 @@ export default function FreelancerRefundGuidePage() {
               실제 세금이 3.3% 합계보다 적으면 환급, 많으면 추가 납부입니다.
             </p>
           </div>
+          <p className="mt-3">
+            이 글과 아래 사례는 3.3%를 떼인 2026년 귀속 소득(2027년 5월 신고) 기준입니다. 2027년 1월 1일 이후 지급분부터
+            일반 인적용역은 <strong>2.2%</strong>를 뗍니다. 미리 낸 세금이 줄어드는 만큼, 2028년 5월 신고에서는 같은 수입·경비라도
+            환급이 줄거나 추가 납부가 늘 수 있습니다.
+          </p>
         </section>
 
         <section>
-          <h2 className="text-lg font-bold text-slate-800 mb-2">왜 대부분은 환급을 받을까</h2>
+          <h2 className="text-lg font-bold text-slate-800 mb-2">환급이 생기는 경우</h2>
           <p>
-            3.3%는 수입의 3%를 일률적으로 떼지만, 실제 종합소득세는 누진세율이라 낮은 구간일수록
-            실효세율이 3%보다 낮습니다. 과세표준 1,400만 원까지는 6% 구간이지만, 여기에 경비와
-            인적공제·각종 세액공제가 더해지면 실효세율이 3% 아래로 내려가는 경우가 많습니다. 그래서
-            수입이 크지 않은 프리랜서는 환급을 받는 경우가 흔합니다.
+            3.3%는 <strong>수입 전체</strong>에서 떼지만, 종합소득세는 수입에서 필요경비와 소득공제를 뺀
+            <strong> 과세표준</strong>에 6~45% 세율을 적용하고 세액공제를 뺀 금액입니다. 그래서 필요경비나 공제가 커서 실제 세금이
+            떼인 금액보다 작아지면 환급이 생깁니다. 수입이 적다는 이유만으로 환급이 정해지지는 않습니다.
           </p>
         </section>
 
@@ -64,38 +68,43 @@ export default function FreelancerRefundGuidePage() {
             <li>인적공제·세액공제 받을 항목이 적은 경우</li>
           </ul>
           <p className="mt-2 text-xs text-slate-500">
-            대략적으로 경비가 적은 단독 프리랜서 기준 연 수입이 4,000만~5,000만 원을 넘어가면 추가
-            납부가 발생하기 시작하는 경우가 많지만, 실제는 경비·공제에 따라 크게 달라집니다.
+            환급과 추가 납부를 가르는 수입금액 기준은 없습니다. 같은 수입이라도 필요경비, 공제, 다른 소득, 이미 낸 세금에 따라
+            결과가 달라집니다.
           </p>
         </section>
 
         <section>
-          <h2 className="text-lg font-bold text-slate-800 mb-2">실제 사례</h2>
+          <h2 className="text-lg font-bold text-slate-800 mb-2">계산 예시</h2>
+          <p className="mb-3 text-xs text-slate-500">
+            다른 소득 없이 본인 기본공제 150만 원과 표준세액공제 7만 원만 반영하고 지방소득세를 더한 금액입니다. 국민연금 등 다른
+            공제가 있으면 세금이 더 줄어듭니다.
+          </p>
 
           <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-4 mb-3">
-            <p className="font-semibold text-slate-800 mb-2">사례 1. 부업 프리랜서 (연 수입 1,200만, 경비 200만)</p>
+            <p className="font-semibold text-slate-800 mb-2">예시 1. 연 수입 1,200만 원, 경비 700만 원</p>
             <ul className="space-y-1 text-slate-600">
               <li>1년간 떼인 3.3% = 약 39.6만 원</li>
-              <li>과세표준 = 1,000만 → 6% 구간, 인적공제 반영 시 실제 세액 거의 0에 가까움</li>
-              <li>→ 대부분 <strong>환급</strong></li>
+              <li>과세표준 = 1,200만 − 700만 − 150만 = 350만 → 실제 세금 약 15.4만 원</li>
+              <li>→ 약 24.2만 원 <strong>환급</strong></li>
+              <li>경비가 200만 원이면 실제 세금이 약 48.4만 원이라 약 8.8만 원 <strong>추가 납부</strong></li>
             </ul>
           </div>
 
           <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-4 mb-3">
-            <p className="font-semibold text-slate-800 mb-2">사례 2. 전업 프리랜서 (연 수입 3,000만, 경비 800만)</p>
+            <p className="font-semibold text-slate-800 mb-2">예시 2. 연 수입 3,000만 원, 경비 800만 원</p>
             <ul className="space-y-1 text-slate-600">
               <li>1년간 떼인 3.3% = 99만 원</li>
-              <li>과세표준 ≈ 2,200만(공제 전), 인적·연금 공제 반영 시 실제 세액이 선납보다 낮은 경우 많음</li>
-              <li>→ 보통 <strong>소액 환급 또는 비슷</strong> (경비·공제에 따라 변동)</li>
+              <li>과세표준 = 3,000만 − 800만 − 150만 = 2,050만 → 실제 세금 약 192만 원</li>
+              <li>→ 약 93만 원 <strong>추가 납부</strong></li>
             </ul>
           </div>
 
           <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-4">
-            <p className="font-semibold text-slate-800 mb-2">사례 3. 고소득 프리랜서 (연 수입 8,000만, 경비 1,500만)</p>
+            <p className="font-semibold text-slate-800 mb-2">예시 3. 연 수입 8,000만 원, 경비 1,500만 원</p>
             <ul className="space-y-1 text-slate-600">
               <li>1년간 떼인 3.3% = 264만 원</li>
-              <li>과세표준 ≈ 6,500만 → 24% 구간 진입, 실제 세액이 선납액을 크게 초과</li>
-              <li>→ <strong>추가 납부</strong> 가능성 높음</li>
+              <li>과세표준 = 8,000만 − 1,500만 − 150만 = 6,350만 → 실제 세금 약 1,035만 원</li>
+              <li>→ 약 771만 원 <strong>추가 납부</strong></li>
             </ul>
           </div>
         </section>
@@ -104,7 +113,7 @@ export default function FreelancerRefundGuidePage() {
           <h2 className="text-lg font-bold text-slate-800 mb-2">환급을 늘리는(=세금을 줄이는) 방법</h2>
           <ul className="list-disc pl-5 space-y-2">
             <li><strong>경비 빠짐없이 처리:</strong> 노트북·소프트웨어·통신비·교통비·도서·회의비 등 업무 관련 지출 영수증을 1년 내내 모으세요.</li>
-            <li><strong>노란우산공제:</strong> 사업소득에서 직접 차감(연 최대 500만 원).</li>
+            <li><strong>노란우산공제:</strong> 그해 낸 부금과 한도 중 적은 금액을 사업소득금액에서 뺍니다. 한도는 사업소득금액 4천만 원 이하 600만 원, 6천만 원 이하 500만 원, 1억 원 이하 400만 원, 1억 원 초과 200만 원입니다.</li>
             <li><strong>연금저축 + IRP:</strong> 합산 연 900만 원까지 세액공제(13.2~16.5%).</li>
             <li><strong>인적공제:</strong> 부양가족 1인당 150만 원 추가 공제.</li>
             <li><strong>국민연금·건강보험료:</strong> 본인 부담분 공제.</li>
@@ -121,8 +130,9 @@ export default function FreelancerRefundGuidePage() {
             <div className="rounded-xl border border-slate-100 p-4">
               <p className="font-semibold text-slate-800 mb-1">Q. 신고를 안 하면 어떻게 되나요?</p>
               <p>
-                환급 대상이라면 신고하지 않으면 환급을 못 받습니다. 반대로 추가 납부 대상인데 신고를
-                안 하면 무신고가산세(20%)와 납부지연가산세가 부과됩니다.
+                돌려받을 세금이 있어도 신고해야 환급됩니다. 더 낼 세금이 있는데 신고하지 않으면 그 세액의 20%를 기본으로 하는
+                무신고가산세(부정행위나 복식부기 의무자는 계산이 다름)와 납부지연가산세가 붙을 수 있습니다. 기한이 지났어도 6개월 안에
+                스스로 신고하면 시기에 따라 무신고가산세를 줄여 줍니다.
               </p>
             </div>
             <div className="rounded-xl border border-slate-100 p-4">
@@ -143,7 +153,7 @@ export default function FreelancerRefundGuidePage() {
           <h2 className="text-base font-bold text-slate-800 mb-2">관련 계산기</h2>
           <ul className="space-y-2 text-sm">
             <li>
-              <Link href="/freelancer-tax-calculator" className="text-blue-700 underline font-semibold">→ 프리랜서 3.3% 계산기</Link>
+              <Link href="/freelancer-tax-calculator" className="text-blue-700 underline font-semibold">→ 프리랜서 원천징수 계산기</Link>
               <span className="text-slate-600"> · 계약금액에서 실수령액·원천징수 확인</span>
             </li>
             <li>

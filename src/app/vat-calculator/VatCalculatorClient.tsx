@@ -273,7 +273,7 @@ export default function VatCalculatorClient() {
             <div className="rounded-xl border border-slate-100 p-4">
               <p className="font-semibold text-slate-800 mb-1">Q. 프리랜서도 부가세 신고를 하나요?</p>
               <p>
-                3.3% 원천징수만 받는 프리랜서는 사업자등록을 하지 않은 상태이므로 부가세
+                원천징수만 받는 프리랜서는 사업자등록을 하지 않은 상태이므로 부가세
                 신고 의무가 없습니다. 다만 연 매출이 일정 규모를 넘거나 사업이 안정화되면
                 사업자등록을 통해 일반과세자 또는 간이과세자로 전환하는 것을 검토할 수
                 있습니다.

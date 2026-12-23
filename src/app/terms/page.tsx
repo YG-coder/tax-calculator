@@ -24,7 +24,7 @@ export default function TermsPage() {
           <ul className="list-disc pl-5 mt-2 space-y-0.5 text-slate-600">
             <li>부가세 계산기</li>
             <li>종합소득세 계산기</li>
-            <li>프리랜서 3.3% 계산기</li>
+            <li>프리랜서 원천징수 계산기</li>
             <li>양도소득세 계산기</li>
             <li>재산세 계산기</li>
             <li>증여세 계산기</li>

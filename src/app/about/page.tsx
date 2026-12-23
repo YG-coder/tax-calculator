@@ -17,7 +17,7 @@ const SALARY_SITE_URL = new URL(`https://${SALARY_SITE_NAME}`).href
 const CALC_LIST = [
   { href: '/vat-calculator',               label: '부가세 계산기',          desc: '공급가액·부가세·합계 자동 계산. 포함/별도 선택 지원.' },
   { href: '/income-tax-calculator',        label: '종합소득세 계산기',        desc: '연 소득 기준 예상 소득세·지방소득세 간이 계산.' },
-  { href: '/freelancer-tax-calculator',    label: '프리랜서 3.3% 계산기',    desc: '원천징수 3.3%(소득세 3% + 지방소득세 0.3%) 및 실수령액 계산.' },
+  { href: '/freelancer-tax-calculator',    label: '프리랜서 원천징수 계산기', desc: '지급일·소득 유형별 원천징수(3.3%·2.2%) 및 실수령액 계산.' },
   { href: '/capital-gains-tax-calculator', label: '양도소득세 계산기',        desc: '취득가액·양도가액 기준 예상 양도차익·세액 간이 계산.' },
   { href: '/property-tax-calculator',      label: '재산세 계산기',            desc: '주택 공시가격 기준 연간 재산세와 7월·9월 납부액 계산.' },
   { href: '/gift-tax-calculator',          label: '증여세 계산기',            desc: '증여금액·공제 기준 누진세율 적용 예상 증여세 계산.' },

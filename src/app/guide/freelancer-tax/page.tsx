@@ -47,9 +47,14 @@ export default function FreelancerTaxGuidePage() {
           <div className="rounded-xl border border-blue-100 bg-blue-50 p-4 mt-3">
             <p className="text-sm text-slate-700 leading-relaxed">
               💡 <strong>핵심:</strong> 3.3%는 「선납」, 5월 종합소득세 신고가 「확정」.
-              많은 프리랜서가 환급을 받는 이유는 누진세율 6% 구간이 1,400만 원까지 적용되기 때문입니다.
+              필요경비와 공제를 반영한 실제 세금이 미리 낸 금액보다 적으면 환급, 많으면 추가 납부입니다.
             </p>
           </div>
+          <p className="mt-3">
+            이 글의 3.3%는 2026년까지 받은 대금 기준입니다. 2027년 1월 1일 이후 지급분부터 일반 인적용역은
+            <strong> 2.2%</strong>를 떼고, 보험모집인·방문판매원 등 일부 유형은 3.3%를 유지합니다. 2026년에 받은 소득을
+            2027년 5월에 신고할 때는 실제로 떼인 3.3%가 그대로 기납부세액입니다.
+          </p>
         </section>
 
         <section>
@@ -63,8 +68,9 @@ export default function FreelancerTaxGuidePage() {
             <li>기타소득이 연 300만 원을 초과한 경우(필요경비 차감 후)</li>
           </ul>
           <p className="mt-3">
-            연 수입이 적더라도 환급이 발생하는 경우가 많으므로 <strong>3.3%를 한 번이라도 떼였다면
-            신고하는 것이 유리</strong>합니다.
+            사업소득은 금액이 적어도 원칙적으로 신고 대상이며, 미리 뗀 세금이 실제 세금보다 많았다면 <strong>신고해야
+            돌려받습니다</strong>. 다만 직전 연도 수입금액이 7,500만 원 미만인 보험모집인·방문판매원·음료품 배달 판매원이 소속 회사에서
+            연말정산을 마쳤고 다른 소득이 없으면 신고하지 않아도 됩니다.
           </p>
         </section>
 
@@ -137,7 +143,7 @@ export default function FreelancerTaxGuidePage() {
           </p>
           <ul className="list-disc pl-5 space-y-2 mt-2">
             <li><strong>업무 관련 경비 빠짐없이 처리:</strong> 노트북, 모니터, 소프트웨어 구독, 통신비, 사무용품, 회의비, 출장비, 도서구입비 등.</li>
-            <li><strong>노란우산공제:</strong> 사업소득에서 직접 차감(연 최대 500만 원). 폐업 시 일시금 수령 가능.</li>
+            <li><strong>노란우산공제:</strong> 그해 낸 부금과 한도 중 적은 금액을 사업소득금액에서 뺍니다. 한도는 사업소득금액 4천만 원 이하 600만 원, 6천만 원 이하 500만 원, 1억 원 이하 400만 원, 1억 원 초과 200만 원입니다.</li>
             <li><strong>연금저축 + IRP:</strong> 합산 연 900만 원까지 세액공제(공제율 13.2~16.5%).</li>
             <li><strong>건강보험·국민연금:</strong> 본인이 낸 보험료는 소득공제 항목.</li>
             <li><strong>기부금:</strong> 종교·정치·법정 기부금 별도 공제율 적용.</li>
@@ -148,7 +154,7 @@ export default function FreelancerTaxGuidePage() {
         <section>
           <h2 className="text-lg font-bold text-slate-800 mb-2">자주 하는 실수 7가지</h2>
           <ol className="list-decimal pl-5 space-y-2 mt-2">
-            <li><strong>3.3%로 끝났다고 착각하기</strong> — 5월 신고 의무가 별도로 있습니다.</li>
+            <li><strong>3.3%로 끝났다고 착각하기</strong> — 연말정산을 마친 보험모집인 등 예외가 아니면 5월에 신고해야 합니다.</li>
             <li><strong>현금 거래 누락하기</strong> — 사업자가 신고하지 않아 홈택스에 안 잡혀도 본인이 추가 입력해야 합니다.</li>
             <li><strong>경비 영수증을 1년 내내 안 모으기</strong> — 5월에 한 번에 모으려면 너무 늦습니다. 매월 정리하세요.</li>
             <li><strong>가족 카드를 사업용으로 사용</strong> — 본인 명의 카드여야 사업용 매입으로 인정 가능.</li>
@@ -179,7 +185,7 @@ export default function FreelancerTaxGuidePage() {
           <ul className="space-y-2 text-sm">
             <li>
               <Link href="/freelancer-tax-calculator" className="text-blue-700 underline font-semibold">
-                → 프리랜서 3.3% 계산기
+                → 프리랜서 원천징수 계산기
               </Link>
               <span className="text-slate-600"> · 계약금액에서 실수령액을 즉시 확인</span>
             </li>

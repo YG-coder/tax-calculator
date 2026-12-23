@@ -140,8 +140,8 @@ export default function IncomeTaxClient() {
           <p className="mt-2">
             근로소득만 있는 직장인은 회사가 연말정산으로 처리하므로 별도 신고 의무가 없지만,
             근로소득 외에 다른 소득이 있거나 두 곳 이상의 회사에서 근로소득을 받았다면
-            5월에 종합소득세를 신고해야 합니다. 프리랜서가 매년 받는 환급금이 바로 이
-            종합소득세 신고를 통해 확정됩니다.
+            5월에 종합소득세를 신고해야 합니다. 프리랜서가 미리 뗀 세금을
+            돌려받거나 더 내는 금액도 이 신고로 확정됩니다.
           </p>
         </div>
 
@@ -191,7 +191,8 @@ export default function IncomeTaxClient() {
               <li>소득세 = 84만 + (3,500만 − 1,400만) × 15% = <strong>399만 원</strong></li>
               <li>지방소득세 = 39.9만 원</li>
               <li>총 세액 ≈ <strong>438.9만 원</strong></li>
-              <li className="text-xs text-slate-600 mt-1">3.3%로 이미 165만 원 원천징수됐다면 약 274만 원 추가 납부</li>
+              <li className="text-xs text-slate-600 mt-1">2026년에 받아 3.3%로 이미 165만 원 원천징수됐다면 약 274만 원 추가 납부</li>
+              <li className="text-xs text-slate-600 mt-1">2027년에 받아 2.2%로 110만 원 원천징수됐다면 약 329만 원 추가 납부</li>
             </ul>
           </div>
 
@@ -224,7 +225,7 @@ export default function IncomeTaxClient() {
             <li><strong>지방소득세 누락:</strong> 종합소득세의 10%가 지방소득세로 추가됩니다. 자주 놓치는 항목입니다.</li>
             <li><strong>3.3% 원천징수가 끝이라고 착각:</strong> 3.3%는 선납입니다. 실제 종합소득세를 계산해 환급 또는 추가 납부가 발생합니다.</li>
             <li><strong>필요경비 증빙 미수집:</strong> 영수증·세금계산서·간이영수증·계좌이체 내역 등 증빙이 있어야 경비 처리 가능합니다.</li>
-            <li><strong>5월 신고 기간 놓치기:</strong> 무신고가산세(20%) + 납부지연가산세가 부과됩니다.</li>
+            <li><strong>5월 신고 기간 놓치기:</strong> 내야 할 세액의 20%를 기본으로 하는 무신고가산세와 납부지연가산세가 붙을 수 있습니다.</li>
             <li><strong>경비율 잘못 적용:</strong> 단순경비율과 기준경비율은 업종별·매출별로 다릅니다. 적용 가능한 신고 유형을 먼저 확인해야 합니다.</li>
           </ul>
         </div>
@@ -233,7 +234,7 @@ export default function IncomeTaxClient() {
           <h2 className="text-lg font-bold text-slate-800 mb-3">절세 팁 (참고용)</h2>
           <ul className="space-y-2 list-disc pl-5">
             <li><strong>사업 관련 지출 영수증 모으기:</strong> 통신비, 사무용품비, 교통비, 도서구입비, 회의비 등은 사업 관련성을 입증하면 경비 처리 가능합니다.</li>
-            <li><strong>노란우산공제·연금저축 활용:</strong> 노란우산공제는 사업소득에서 직접 차감(연 최대 500만 원), 연금저축은 세액공제(연 최대 600만 원, IRP 포함 900만 원).</li>
+            <li><strong>노란우산공제·연금저축 활용:</strong> 노란우산공제는 그해 낸 부금을 사업소득금액 구간별 한도(4천만 원 이하 600만 원 ~ 1억 원 초과 200만 원)까지 사업소득금액에서 빼고, 연금저축은 세액공제(연 최대 600만 원, IRP 포함 900만 원).</li>
             <li><strong>건강보험료 지역가입자 변동 확인:</strong> 종합소득세 신고 결과는 건강보험료 산정에도 반영됩니다.</li>
             <li><strong>홈택스 모두채움 신고서 활용:</strong> 일정 요건의 단순경비율 적용 사업자는 모두채움 서비스로 간편 신고 가능합니다.</li>
             <li><strong>세무대리인 비용도 경비 처리:</strong> 세무사 수수료, 회계 프로그램 구독료 등도 경비 인정.</li>
@@ -274,9 +275,8 @@ export default function IncomeTaxClient() {
             <div className="rounded-xl border border-slate-100 p-4">
               <p className="font-semibold text-slate-800 mb-1">Q. 프리랜서는 무조건 환급받나요?</p>
               <p>
-                대부분 환급받지만 항상 그런 것은 아닙니다. 연 수입이 일정 수준을 넘어가면(통상 4,000만~5,000만 원
-                이상) 종합소득세 누적 세액이 3.3% 원천징수액을 초과해 추가 납부가 발생할 수 있습니다.
-                실제 결과는 필요경비·공제 항목에 따라 달라집니다.
+                아닙니다. 계산한 종합소득세가 이미 뗀 원천징수액보다 적으면 환급받고, 많으면 더 냅니다. 이를 가르는
+                수입금액 기준은 없으며 필요경비, 소득공제와 세액공제, 다른 소득에 따라 달라집니다.
               </p>
             </div>
 
@@ -292,7 +292,7 @@ export default function IncomeTaxClient() {
             <div className="rounded-xl border border-slate-100 p-4">
               <p className="font-semibold text-slate-800 mb-1">Q. 종합소득세를 안 내면 어떻게 되나요?</p>
               <p>
-                무신고가산세 20%(부정 40%), 납부지연가산세 연 약 8%(일할 계산), 그리고 향후
+                신고해서 내야 할 세액에 대한 무신고가산세 20%(부정행위 40%, 복식부기 의무자는 수입금액 기준과 비교해 큰 금액), 납부지연가산세 연 약 8%(일할 계산), 그리고 향후
                 건강보험료·국민연금 산정에도 영향을 미칩니다. 5년이 지나면 시효가 완성되지만
                 고의적 누락은 10년까지 추징될 수 있습니다.
               </p>

@@ -9,7 +9,7 @@ import {
 const SEARCH_ALIASES: Partial<Record<CalculatorSlug, readonly string[]>> = {
   'vat-calculator': ['부가가치세', 'VAT'],
   'income-tax-calculator': ['종소세', '소득세', '사업소득'],
-  'freelancer-tax-calculator': ['3.3%', '삼쩜삼', '용역비', '실수령액'],
+  'freelancer-tax-calculator': ['3.3%', '2.2%', '삼쩜삼', '용역비', '실수령액'],
   'capital-gains-tax-calculator': ['양도세', '집 매도', '주택 매도'],
   'property-tax-calculator': ['보유세', '주택 재산세'],
   'comprehensive-real-estate-tax-calculator': ['종부세', '보유세', '다주택'],

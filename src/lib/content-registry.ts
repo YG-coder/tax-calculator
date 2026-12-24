@@ -158,10 +158,12 @@ export const CALCULATOR_META: Record<CalculatorSlug, ContentMeta> = {
         noticePayment: { link: { label: `${NOTICE_LABEL} · 위택스`, site: 'wetax' }, seoul: SEOUL_ETAX_LINK },
     },
     'comprehensive-real-estate-tax-calculator': {
-        lastReviewed: '2026-12-11',
+        lastReviewed: '2026-12-24',
         appliesTo:
-            '2026년 개인 주택분 기준 · 기본공제(1세대 1주택자 12억원 / 그 밖 9억원)·공정시장가액비율 60%·구간별 세율·재산세 중복분 공제·고령자 및 장기보유 세액공제·세부담 상한·농어촌특별세 반영 · 법인·토지분·합산배제 미지원',
+            '개인 주택분 · 2026년: 기본공제 12억원/9억원·공정시장가액비율 60% · 2027년: 개정법(법률 제22153호) 기준 조건부 예상액, 공정시장가액비율 등 시행령 미확정 항목은 가정으로 표시 · 2028년 이후와 법인·토지분·합산배제 미지원',
         sources: [
+            { label: '종합부동산세법 법률 제22153호(2027.1.1. 시행) 개정문', url: 'https://www.law.go.kr/lsInfoP.do?lsiSeq=292835&viewCls=lsRvsDocInfoR' },
+            { label: '종합부동산세법 제7조(납세의무자)', url: law('종합부동산세법', '제7조') },
             { label: '종합부동산세법 제8조(과세표준)', url: law('종합부동산세법', '제8조') },
             { label: '종합부동산세법 제9조(세율 및 세액)', url: law('종합부동산세법', '제9조') },
             { label: '종합부동산세법 제10조(세부담의 상한)', url: law('종합부동산세법', '제10조') },
@@ -174,6 +176,7 @@ export const CALCULATOR_META: Record<CalculatorSlug, ContentMeta> = {
                 url: law('종합부동산세법 시행규칙'),
             },
             { label: '농어촌특별세법 제5조(과세표준과 세율)', url: law('농어촌특별세법', '제5조') },
+            { label: '조세특례제한법 제104조의8(전자고지 세액공제, 2027.1.1. 폐지)', url: law('조세특례제한법', '제104조의8') },
             { label: '지방세법 시행령 제109조(공정시장가액비율)', url: law('지방세법 시행령', '제109조') },
             { label: '지방세법 시행령 제110조의2(재산세 세율 특례 대상 1세대 1주택의 범위)', url: law('지방세법 시행령', '제110조의2') },
         ],
@@ -311,7 +314,7 @@ export const GUIDE_LAST_MODIFIED = {
     'tax-free-income': '2026-12-24',
     'property-tax': '2026-07-27',
     'car-tax': '2026-09-01',
-    'comprehensive-real-estate-tax': '2026-09-01',
+    'comprehensive-real-estate-tax': '2026-12-24',
 } as const;
 
 export type GuideSlug = keyof typeof GUIDE_LAST_MODIFIED;

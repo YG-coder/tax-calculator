@@ -7,7 +7,7 @@ import GuideReviewDate from '@/components/GuideReviewDate'
 export const metadata: Metadata = withPageMetadata({
     title: '종합부동산세 계산 방법과 12월 납부기간',
     description:
-        '공시가격 합계에서 시작하는 종합부동산세 계산 구조를 기본공제 9억·12억, 공정시장가액비율 60%, 구간별 세율, 재산세 중복분 공제, 고령자·장기보유 세액공제, 세부담 상한, 농어촌특별세 순서로 정리했습니다.',
+        '공시가격 합계에서 시작하는 종합부동산세 계산 구조를 2026년 기본공제 9억·12억, 공정시장가액비율 60%, 구간별 세율, 재산세 중복분 공제, 고령자·장기보유 세액공제, 세부담 상한, 농어촌특별세 순서로 정리하고 2027년에 달라지는 기준을 함께 안내합니다.',
     alternates: { canonical: '/guide/comprehensive-real-estate-tax' },
 }, "/guide/comprehensive-real-estate-tax")
 
@@ -27,7 +27,8 @@ export default function CretGuidePage() {
                 </h1>
                 <p className="text-slate-500">
                     공시가격에서 최종 납부액까지, 주택분 종합부동산세가 어떻게 계산되는지 순서대로 정리했습니다.
-                    부부 공동명의라면 특례를 신청하는 쪽이 유리한지도 확인해 보세요.
+                    부부 공동명의라면 특례를 신청하는 쪽이 유리한지도 확인해 보세요. 단계별 금액은 2026년 기준이고,
+                    2027년에 달라지는 내용은 따로 모았습니다.
                 </p>
             </div>
 
@@ -35,8 +36,8 @@ export default function CretGuidePage() {
                 <section>
                     <h2 className="mb-2 text-lg font-bold text-slate-800">누가 내는가</h2>
                     <p>
-                        과세기준일인 <strong>6월 1일</strong> 현재 주택을 소유한 사람 중, 공시가격 합계가 공제금액을
-                        넘는 사람이 냅니다. 재산세는 주택을 가진 모두가 내지만 종합부동산세는 일정 금액을 넘는 사람만
+                        과세기준일인 <strong>6월 1일</strong> 현재 주택을 소유한 사람 중, 2026년에는 공시가격 합계가
+                        공제금액을 넘는 사람이 냅니다. 재산세는 주택을 가진 모두가 내지만 종합부동산세는 일정 금액을 넘는 사람만
                         냅니다. 납부기간은 <strong>12월 1일부터 12월 15일까지</strong>입니다. (
                         <a href={law('종합부동산세법', '제16조')} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">
                             종합부동산세법 제16조 제1항
@@ -201,6 +202,46 @@ export default function CretGuidePage() {
                     </div>
                 </section>
 
+                <section id="year-2027">
+                    <h2 className="mb-2 text-lg font-bold text-slate-800">2027년에 달라지는 기준</h2>
+                    <p>
+                        2026년 12월 22일 공포된 개정법은 2027년 6월 1일 기준으로 내는 종합부동산세부터 적용됩니다. (
+                        <a href="https://www.law.go.kr/lsInfoP.do?lsiSeq=292835&viewCls=lsRvsDocInfoR" target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">
+                            종합부동산세법 법률 제22153호
+                        </a>
+                        )
+                    </p>
+                    <ul className="mt-3 list-disc space-y-2 pl-5">
+                        <li>
+                            <strong>내는 사람의 기준:</strong> 1세대 1주택자는 공시가격 14억원, 그 밖의 개인은 9억원을 넘어야 냅니다.
+                            부부 공동명의는 각자 몫으로 9억원을 따집니다.
+                        </li>
+                        <li>
+                            <strong>공제금액:</strong> 1세대 1주택자는 거주하면 14억원, 아니면 12억원입니다. 부부 공동명의 1주택은
+                            각자 거주하면 9억원, 아니면 6억원입니다. 여러 채를 가진 사람은 4억원에 거주하는 주택의 비중만큼
+                            최대 5억원을 더합니다.
+                        </li>
+                        <li>
+                            <strong>세율:</strong> 과세표준 6억원을 넘는 구간부터 오릅니다. 2주택 이하의 최고 세율은 2.7%에서 3.5%가 됩니다.
+                        </li>
+                        <li>
+                            <strong>세액공제:</strong> 거주기간 공제(20~50%)와 보유기간 공제(10~25%) 중 큰 쪽 하나에 나이 공제를 더합니다.
+                            합계 80%, 금액으로는 800만원까지입니다.
+                        </li>
+                        <li>
+                            <strong>공동명의:</strong> 9월에 신청하면 세무서장이 각자 낼 때의 합계와 한 사람이 전체를 낼 때의 세액 중
+                            적은 금액으로 결정할 수 있습니다.
+                        </li>
+                        <li>
+                            <strong>전자고지 세액공제:</strong> 1,000원을 빼 주던 공제가 없어집니다.
+                        </li>
+                    </ul>
+                    <p className="mt-3 text-xs text-slate-500">
+                        과세표준에 곱하는 공정시장가액비율은 법률이 70~100% 범위만 정했고, 2026년 12월 24일까지 2027년 비율을 정한
+                        시행령은 공포되지 않았습니다. 거주로 인정하는 사유와 판정 방법도 시행령에서 정합니다.
+                    </p>
+                </section>
+
                 <section>
                     <h2 className="mb-2 text-lg font-bold text-slate-800">9월에 챙겨야 할 신청</h2>
                     <p>
@@ -210,7 +251,8 @@ export default function CretGuidePage() {
                         <a href={law('종합부동산세법', '제8조')} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">
                             법 제8조 제3항·제5항
                         </a>
-                        )
+                        ) 2027년에는 거주기간·보유기간 공제와 부득이한 사유로 거주하지 못한 경우의 거주 인정도 같은 기간에
+                        신청해야 합니다. (개정 법 제8조 제6항, 제9조 제12항)
                     </p>
                 </section>
 

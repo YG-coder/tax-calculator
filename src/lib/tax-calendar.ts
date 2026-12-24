@@ -167,7 +167,7 @@ export const TAX_SCHEDULE: TaxScheduleItem[] = [
         kind: "국세",
         summary:
             "합산배제 임대주택 보유현황 신고, 공동명의 1주택자 특례, 일시적 2주택·상속주택·지방 저가주택의 1세대 1주택자 판정 특례를 신청하는 기간입니다.",
-        basis: "종합부동산세법 제8조 제3항·제5항, 제10조의2 제2항",
+        basis: "종합부동산세법 제8조 제3항·제5항, 제10조의2 제2항 (2027년: 제8조 제4항·제6항, 제9조 제12항, 제10조의2 제3항)",
         basisUrl: law("종합부동산세법", "제8조"),
         calculator: "comprehensive-real-estate-tax-calculator",
         guide: "comprehensive-real-estate-tax",

@@ -314,7 +314,7 @@ export default function PropertyTaxCalculatorClient() {
             href="/comprehensive-real-estate-tax-calculator"
             className="block font-semibold text-blue-700 underline"
           >
-            → 공시가격이 9억원(1세대 1주택 12억원)을 넘는다면 종합부동산세 계산기
+            → 공시가격이 9억원(1세대 1주택은 2026년 12억원·2027년 14억원)을 넘는다면 종합부동산세 계산기
           </Link>
           <Link href="/tax-calendar" className="block font-semibold text-blue-700 underline">
             → 세금 납부 일정 달력

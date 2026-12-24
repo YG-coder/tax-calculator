@@ -190,7 +190,7 @@ test('자동차세: 기본 과세연도와 연도 전환이 차령·결과에 �
 
 test('공동명의 특례 전환은 입력 기준을 바꾸고 세대 요건을 잃으면 특례를 해제한다', () => {
  const {default: Client} = load('src/app/comprehensive-real-estate-tax-calculator/ComprehensiveRealEstateTaxClient.tsx');
- const view = uiHarness(Client);
+ const view = uiHarness(Client, {initialDate: '2026-12-24'});
  const field = (id: string) => view.nodes().find((node: {props: {id?: string}}) => node.props.id === id)!.props;
  const enterTaxes = () => {
   view.change('propertyTaxPaid', '2862000');
@@ -232,7 +232,7 @@ test('공동명의 특례 전환은 입력 기준을 바꾸고 세대 요건을 
 
 test('종부세 전자고지 공제를 켰다 끄면 화면과 결과 복사의 합계가 함께 바뀐다', () => {
  const {default: Client} = load('src/app/comprehensive-real-estate-tax-calculator/ComprehensiveRealEstateTaxClient.tsx');
- const view = uiHarness(Client);
+ const view = uiHarness(Client, {initialDate: '2026-12-24'});
  view.change('publishedPrice', '1204000000');
  view.change('propertyTaxPaid', '0');
  const toggle = () => view.nodes().find((n: {props: {id?: string}}) => n.props.id === 'electronicNotice')!.props;

@@ -2,7 +2,7 @@
 
 import { withParticle } from "@/lib/korean";
 // src/app/comprehensive-real-estate-tax-calculator/ComprehensiveRealEstateTaxClient.tsx
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import RelatedCalculators from '@/components/RelatedCalculators'
 import ResultActions from '@/components/ResultActions'
 import SourceNote from '@/components/SourceNote'
@@ -17,14 +17,33 @@ import {
     type JointComparison,
     type OwnershipType,
 } from '@/lib/tax/rules/comprehensive-real-estate'
+import { todayInSeoul } from '@/lib/tax/rules/freelancer'
+import {
+    EMPTY_CRET_2027_FORM,
+    cret2027Errors,
+    cret2027FormFrom2026,
+    cret2027Missing,
+    cret2027Scenarios,
+    type Cret2027Form as Cret2027FormState,
+} from '@/lib/tax/rules/cret-2027-scenarios'
 import { amountError, amountValue, formatAmount } from '@/lib/utils/amount'
+import { subscribeSeoulDay } from '@/lib/utils/seoul-day'
+import AmountText from './AmountText'
+import Cret2027Form from './Cret2027Form'
+import Cret2027Result from './Cret2027Result'
+
+/** 법령 원문으로 확인해 계산하는 과세연도. 확인하지 않은 해에 앞 해의 기준을 이어 쓰지 않는다. */
+const CRET_YEARS = [2026, 2027] as const
 
 const won = (n: number) => `${Math.round(n).toLocaleString('ko-KR')}원`
 /** 지분율(0~1)을 퍼센트 문자열로 */
 const sharePercent = (ratio: number) => `${Math.round(ratio * 1e6) / 1e4}%`
 
 const selectClass =
-    'block w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base font-medium text-slate-900 transition-colors hover:border-slate-300 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500'
+    'block w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base font-medium text-slate-900 transition-colors hover:border-slate-300 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500 [@media(max-width:19em)]:px-1 [@media(max-width:19em)]:text-[min(1rem,5.8vw)]'
+// 글자를 150~200%로 키운 좁은 화면(폭 19em 이하)에만 여백과 글자를 줄인다. 글자 100%에서는 적용되지 않는다.
+const inputClass = 'calc-input pr-8 [@media(max-width:19em)]:px-1.5 [@media(max-width:19em)]:text-[min(1rem,7vw)] [@media(max-width:19.9em)]:placeholder:text-[min(0.9rem,5vw)]'
+const unitClass = 'pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-500 [@media(max-width:19em)]:static [@media(max-width:19em)]:block [@media(max-width:19em)]:translate-y-0 [@media(max-width:19em)]:text-right'
 
 function intError(text: string, max: number, label: string): string | null {
     const raw = text.trim()
@@ -38,24 +57,35 @@ function Toggle({
     id, label, hint, checked, disabled, onChange,
 }: { id: string; label: string; hint?: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
     return (
-        <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4">
+        <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 [@media(max-width:19em)]:px-2">
             <input
                 id={id}
                 type="checkbox"
                 checked={checked}
                 disabled={disabled}
                 onChange={(e) => onChange(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-slate-300"
+                className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300"
             />
-            <label htmlFor={id} className="text-sm leading-relaxed text-slate-700">
-                <span className="font-semibold text-slate-800">{label}</span>
+            <label htmlFor={id} className="min-w-0 text-sm leading-relaxed text-slate-700">
+                <span className="font-semibold text-slate-800"><AmountText>{label}</AmountText></span>
                 {hint && <span className="mt-0.5 block text-xs text-slate-500">{hint}</span>}
             </label>
         </div>
     )
 }
 
-export default function ComprehensiveRealEstateTaxClient() {
+/** @param initialDate 서버가 정한 한국시간 오늘. 정적 HTML과 첫 렌더가 같은 값을 쓴다. */
+export default function ComprehensiveRealEstateTaxClient({ initialDate = todayInSeoul() }: { initialDate?: string } = {}) {
+    // 과세연도. null 이면 자동(한국시간 올해), 값이 있으면 직접 고른 해를 유지한다.
+    const today = useSyncExternalStore(subscribeSeoulDay, () => todayInSeoul(), () => initialDate)
+    const [chosenYear, setChosenYear] = useState<number | null>(null)
+    const year = chosenYear ?? Number(today.slice(0, 4))
+    const supported = CRET_YEARS.some((y) => y === year)
+
+    // 2027년 입력. 공시가격·나이·재산세처럼 해마다 뜻이 달라지는 값이 섞이지 않게 2026년 입력과 따로 둔다.
+    const [form2027, setForm2027] = useState<Cret2027FormState>(EMPTY_CRET_2027_FORM)
+
+    // 아래는 2026년 입력
     const [publishedPrice, setPublishedPrice] = useState('')
     const [ownershipType, setOwnershipType] = useState<OwnershipType>('sole')
     const [ownershipPercent, setOwnershipPercent] = useState('50')
@@ -172,10 +202,83 @@ export default function ComprehensiveRealEstateTaxClient() {
           ]
         : []
 
+    const yearPicker = (
+        <div role="group" aria-labelledby="tax-year-label">
+            <p id="tax-year-label" className="calc-label">과세연도 (6월 1일 기준)</p>
+            <div className="flex gap-2">
+                {CRET_YEARS.map((y) => (
+                    <button
+                        key={y}
+                        type="button"
+                        aria-pressed={year === y}
+                        onClick={() => setChosenYear(y)}
+                        className={`min-w-0 flex-1 rounded-xl border py-2 text-sm font-semibold [@media(max-width:19em)]:text-[min(0.875rem,7vw)] transition-colors ${year === y ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-blue-300'}`}
+                    >
+                        {y}년
+                    </button>
+                ))}
+            </div>
+            <label className="mt-1 flex w-fit items-center gap-2 py-1 text-xs font-medium text-slate-700">
+                <input
+                    type="checkbox"
+                    id="autoYear"
+                    checked={chosenYear === null}
+                    onChange={(e) => setChosenYear(e.target.checked ? null : year)}
+                    className="h-4 w-4 shrink-0 accent-blue-600"
+                />
+                올해로 자동 설정
+            </label>
+            {supported ? (
+                <p className="calc-hint">입력값은 과세연도마다 따로 보관합니다. 2026년 고지서를 검산하려면 2026년을 고르세요.</p>
+            ) : (
+                <p id="tax-year-error" role="alert" className="mt-1 text-xs font-semibold text-red-600">
+                    {year}년 종합부동산세 기준은 아직 확인하지 않아 계산하지 않습니다. {CRET_YEARS.join('년이나 ')}년을 선택하면 그해 기준으로 계산합니다.
+                </p>
+            )}
+        </div>
+    )
+
+    if (year !== 2026) {
+        const errors2027 = cret2027Errors(form2027)
+        const scenarios = supported ? cret2027Scenarios(form2027) : null
+        return (
+            <>
+                <div className="calc-card space-y-5 p-6 [@media(max-width:19em)]:px-2">
+                    <h2 className="text-base font-bold text-slate-800">보유 주택 정보</h2>
+                    {yearPicker}
+                    {supported && (
+                        <Cret2027Form
+                            value={form2027}
+                            errors={errors2027}
+                            onChange={(patch) => setForm2027((f) => ({ ...f, ...patch }))}
+                            onCopyFrom2026={amountValue(publishedPrice) > 0
+                                ? () => setForm2027(cret2027FormFrom2026({ publishedPrice, ownershipType, ownershipPercent, householdSingleHome, isOneHouse, houseCount, age, holdingYears }))
+                                : undefined}
+                        />
+                    )}
+                </div>
+                {scenarios ? (
+                    <Cret2027Result scenarios={scenarios} form={form2027} />
+                ) : (
+                    <div className="mt-6 flex min-h-36 items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500">
+                        {!supported
+                            ? `${year}년은 계산하지 않습니다`
+                            : Object.keys(errors2027).length > 0
+                              ? '입력값을 고치면 계산됩니다'
+                              : cret2027Missing(form2027)}
+                    </div>
+                )}
+                <SourceNote calculator="comprehensive-real-estate-tax-calculator" />
+                <RelatedCalculators current="comprehensive-real-estate-tax-calculator" />
+            </>
+        )
+    }
+
     return (
         <>
-            <div className="calc-card space-y-5 p-6">
+            <div className="calc-card space-y-5 p-6 [@media(max-width:19em)]:px-2">
                 <h2 className="text-base font-bold text-slate-800">보유 주택 정보</h2>
+                {yearPicker}
 
                 <div>
                     <label htmlFor="publishedPrice" className="calc-label">
@@ -192,9 +295,9 @@ export default function ComprehensiveRealEstateTaxClient() {
                             aria-invalid={amountError(publishedPrice) !== null}
                             aria-describedby={amountError(publishedPrice) ? 'publishedPrice-error' : 'publishedPrice-hint'}
                             placeholder="예: 1,500,000,000"
-                            className="calc-input pr-8"
+                            className={inputClass}
                         />
-                        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">원</span>
+                        <span className={unitClass}>원</span>
                     </div>
                     {amountError(publishedPrice) && (
                         <p id="publishedPrice-error" role="alert" className="mt-1 text-xs font-semibold text-red-600">
@@ -240,9 +343,9 @@ export default function ComprehensiveRealEstateTaxClient() {
                                     }}
                                     aria-invalid={ownershipError !== null}
                                     aria-describedby={ownershipError ? 'ownershipPercent-error' : undefined}
-                                    className="calc-input pr-8"
+                                    className={inputClass}
                                 />
-                                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">%</span>
+                                <span className={unitClass}>%</span>
                             </div>
                             {ownershipError && (
                                 <p id="ownershipPercent-error" role="alert" className="mt-1 text-xs font-semibold text-red-600">
@@ -307,7 +410,7 @@ export default function ComprehensiveRealEstateTaxClient() {
                     </p>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [@media(max-width:26em)]:!grid-cols-1">
                     <div>
                         <label htmlFor="age" className="calc-label">과세기준일 현재 만 나이</label>
                         <div className="relative">
@@ -321,9 +424,9 @@ export default function ComprehensiveRealEstateTaxClient() {
                                 aria-invalid={ageError !== null}
                                 aria-describedby={ageError ? 'age-error' : 'age-hint'}
                                 placeholder="예: 65"
-                                className="calc-input pr-8"
+                                className={inputClass}
                             />
-                            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">세</span>
+                            <span className={unitClass}>세</span>
                         </div>
                         {ageError && (
                             <p id="age-error" role="alert" className="mt-1 text-xs font-semibold text-red-600">{ageError}</p>
@@ -343,9 +446,9 @@ export default function ComprehensiveRealEstateTaxClient() {
                                 aria-invalid={holdingError !== null}
                                 aria-describedby={holdingError ? 'holdingYears-error' : 'holdingYears-hint'}
                                 placeholder="예: 12"
-                                className="calc-input pr-8"
+                                className={inputClass}
                             />
-                            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">년</span>
+                            <span className={unitClass}>년</span>
                         </div>
                         {holdingError && (
                             <p id="holdingYears-error" role="alert" className="mt-1 text-xs font-semibold text-red-600">{holdingError}</p>
@@ -354,7 +457,7 @@ export default function ComprehensiveRealEstateTaxClient() {
                     </div>
                 </div>
 
-                <details className="rounded-xl border border-slate-200 bg-white p-4">
+                <details className="rounded-xl border border-slate-200 bg-white p-4 [@media(max-width:19em)]:px-2">
                     <summary className="cursor-pointer text-sm font-semibold text-slate-800">
                         더 정확하게 계산하기 (선택 입력)
                     </summary>
@@ -390,9 +493,9 @@ export default function ComprehensiveRealEstateTaxClient() {
                                         aria-invalid={amountError(value) !== null}
                                         aria-describedby={amountError(value) ? `${id}-error` : `${id}-hint`}
                                         placeholder="예: 1,200,000"
-                                        className="calc-input pr-8"
+                                        className={inputClass}
                                     />
-                                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">원</span>
+                                    <span className={unitClass}>원</span>
                                 </div>
                                 {amountError(value) && (
                                     <p id={`${id}-error`} role="alert" className="mt-1 text-xs font-semibold text-red-600">
@@ -426,11 +529,11 @@ export default function ComprehensiveRealEstateTaxClient() {
                 </div>
             ) : (
                 <div className="animate-slide-up mt-6 space-y-4" aria-live="polite">
-                    <div className="rounded-2xl bg-slate-900 p-6 text-center text-white">
+                    <div className="rounded-2xl bg-slate-900 p-6 text-center text-white [@media(max-width:19em)]:px-2">
                         <p className="text-sm text-slate-300">{result.year}년 최종 예상 납부액 (농어촌특별세 포함)</p>
-                        <p className="mt-2 text-4xl font-bold tracking-tight">{won(result.totalPayable)}</p>
+                        <p className="mt-2 font-bold leading-tight tracking-tight [font-size:min(2.25rem,9vw)]"><AmountText>{won(result.totalPayable)}</AmountText></p>
                         <p className="mt-2 text-sm text-slate-300">
-                            {result.treatedAsOneHouse ? '1세대 1주택자' : '일반 소유자'} · 과세표준 {won(result.taxBase)}
+                            {result.treatedAsOneHouse ? '1세대 1주택자' : '일반 소유자'} · 과세표준 <AmountText>{won(result.taxBase)}</AmountText>
                         </p>
                         {result.status === 'verificationRequired' && (
                             <p className="mt-2 inline-block rounded-full bg-orange-400/20 px-3 py-1 text-xs font-medium text-orange-200">
@@ -439,45 +542,45 @@ export default function ComprehensiveRealEstateTaxClient() {
                         )}
                     </div>
 
-                    <div className="calc-card p-5">
+                    <div className="calc-card p-5 [@media(max-width:19em)]:px-2">
                         <h3 className="mb-4 text-sm font-bold text-slate-700">계산 과정</h3>
                         <ol className="space-y-3">
                             {result.steps.map((s) => (
                                 <li key={s.label} className="border-b border-slate-100 pb-3 last:border-0 last:pb-0">
-                                    <div className="flex items-start justify-between gap-3">
+                                    <div className="flex flex-wrap items-start justify-between gap-x-3">
                                         <span className="text-sm font-semibold text-slate-700">{s.label}</span>
-                                        <span className="whitespace-nowrap text-sm font-bold tabular-nums text-slate-900">{s.value}</span>
+                                        <span className="text-sm font-bold tabular-nums text-slate-900"><AmountText>{s.value}</AmountText></span>
                                     </div>
-                                    <p className="mt-1 text-xs leading-relaxed text-slate-500">{s.expression}</p>
+                                    <p className="mt-1 text-xs leading-relaxed text-slate-500"><AmountText>{s.expression}</AmountText></p>
                                 </li>
                             ))}
                         </ol>
                     </div>
 
                     <dl className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
-                        <div className="flex items-center justify-between px-5 py-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-x-3 px-5 py-3.5 [@media(max-width:19em)]:px-2">
                             <dt className="text-sm text-slate-600">종합부동산세</dt>
-                            <dd className="text-sm font-semibold text-slate-900">{won(result.comprehensiveTax)}</dd>
+                            <dd className="text-sm font-semibold text-slate-900"><AmountText>{won(result.comprehensiveTax)}</AmountText></dd>
                         </div>
-                        <div className="flex items-center justify-between px-5 py-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-x-3 px-5 py-3.5 [@media(max-width:19em)]:px-2">
                             <dt className="text-sm text-slate-600">농어촌특별세 (20%)</dt>
-                            <dd className="text-sm font-semibold text-slate-900">{won(result.ruralTax)}</dd>
+                            <dd className="text-sm font-semibold text-slate-900"><AmountText>{won(result.ruralTax)}</AmountText></dd>
                         </div>
                         {electronicNotice && (
-                            <div className="flex items-center justify-between px-5 py-3.5">
+                            <div className="flex flex-wrap items-center justify-between gap-x-3 px-5 py-3.5 [@media(max-width:19em)]:px-2">
                                 <dt className="text-sm text-slate-600">전자고지 세액공제</dt>
                                 <dd className="text-sm font-semibold">{result.electronicNoticeCredit > 0 ? '−' : ''}{won(result.electronicNoticeCredit)}</dd>
                             </div>
                         )}
                         {result.belowNoticeMinimum && <div className="px-5 py-3.5"><dt>고지금액 최저한도</dt><dd>합계가 1만원 미만이어서 고지액은 0원입니다.</dd></div>}
-                        <div className="flex items-center justify-between bg-slate-50 px-5 py-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-x-3 bg-slate-50 px-5 py-3.5 [@media(max-width:19em)]:px-2">
                             <dt className="text-sm font-semibold text-slate-800">최종 예상 납부액</dt>
-                            <dd className="text-base font-bold text-slate-900">{won(result.totalPayable)}</dd>
+                            <dd className="text-base font-bold text-slate-900"><AmountText>{won(result.totalPayable)}</AmountText></dd>
                         </div>
                     </dl>
 
                     {comparison && (
-                        <div className="calc-card p-5">
+                        <div className="calc-card p-5 [@media(max-width:19em)]:px-2">
                             <h3 className="mb-2 text-sm font-bold text-slate-700">공동명의 1주택자 특례 비교</h3>
                             <p className="mb-3 text-xs text-slate-500">
                                 특례를 신청하지 않으면 부부가 각각 자기 지분에서 9억원씩 공제받고, 신청하면 한 사람이 주택
@@ -485,27 +588,27 @@ export default function ComprehensiveRealEstateTaxClient() {
                                 기준 비교입니다. 아래 비교 금액은 모두 전자고지 공제 전 금액입니다.
                             </p>
                             <ul className="space-y-2 text-sm">
-                                <li className="flex justify-between gap-3">
+                                <li className="flex flex-wrap justify-between gap-x-3">
                                     <span className="text-slate-600">특례 미신청 · 본인 (지분 {sharePercent(1 - comparison.spouseRatio)})</span>
-                                    <span className="tabular-nums text-slate-800">{won(comparison.self)}</span>
+                                    <span className="tabular-nums text-slate-800"><AmountText>{won(comparison.self)}</AmountText></span>
                                 </li>
-                                <li className="flex justify-between gap-3">
+                                <li className="flex flex-wrap justify-between gap-x-3">
                                     <span className="text-slate-600">특례 미신청 · 배우자 (지분 {sharePercent(comparison.spouseRatio)})</span>
                                     <span className="tabular-nums text-slate-800">
-                                        {comparison.spouse === null ? '계산 불가' : won(comparison.spouse)}
+                                        {comparison.spouse === null ? '계산 불가' : <AmountText>{won(comparison.spouse)}</AmountText>}
                                     </span>
                                 </li>
-                                <li className="flex justify-between gap-3 border-t border-slate-100 pt-2">
+                                <li className="flex flex-wrap justify-between gap-x-3 border-t border-slate-100 pt-2">
                                     <span className="text-slate-600">특례 미신청 · 부부 합계</span>
                                     <span className="font-bold tabular-nums text-slate-800">
                                         {comparison.householdWithoutSpecial === null
                                             ? '표시하지 않음'
-                                            : won(comparison.householdWithoutSpecial)}
+                                            : <AmountText>{won(comparison.householdWithoutSpecial)}</AmountText>}
                                     </span>
                                 </li>
-                                <li className="flex justify-between gap-3">
+                                <li className="flex flex-wrap justify-between gap-x-3">
                                     <span className="text-slate-600">특례 신청 (1세대 1주택자로 계산)</span>
-                                    <span className="font-bold tabular-nums text-slate-800">{won(comparison.withSpecial)}</span>
+                                    <span className="font-bold tabular-nums text-slate-800"><AmountText>{won(comparison.withSpecial)}</AmountText></span>
                                 </li>
                             </ul>
                             {comparison.spouseUnavailableReason && (
@@ -541,14 +644,14 @@ export default function ComprehensiveRealEstateTaxClient() {
                         </div>
                     )}
 
-                    <div className="calc-card p-5">
+                    <div className="calc-card p-5 [@media(max-width:19em)]:px-2">
                         <p className="mb-2 text-sm font-bold text-slate-700">계산 안내</p>
                         <ul className="list-disc space-y-1.5 pl-5 text-xs leading-relaxed text-slate-600">
                             {result.notes.map((n) => <li key={n}>{n}</li>)}
                         </ul>
                     </div>
 
-                    <div className="calc-card p-5">
+                    <div className="calc-card p-5 [@media(max-width:19em)]:px-2">
                         <p className="mb-2 text-sm font-bold text-slate-700">이 계산기가 지원하지 않는 범위</p>
                         <ul className="list-disc space-y-1.5 pl-5 text-xs leading-relaxed text-slate-600">
                             {result.unsupported.map((n) => <li key={n}>{n}</li>)}

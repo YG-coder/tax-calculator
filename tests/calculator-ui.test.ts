@@ -11,6 +11,81 @@ test('양도세는 기존 공제액을 명시해야 계산하고 지우면 결�
  inspectCopy(view.html(),'양도세 결과');
  view.change('basicDeductionUsed','');assert.equal(view.props('ResultActions'),undefined);
 });
+test('양도세 2026년 다주택 양도분은 신고 시점과 완화 대상 여부에 따라 결과를 나누고 이전 결과를 남기지 않는다',()=>{
+ const {default:C}=load('src/app/capital-gains-tax-calculator/CapitalGainsTaxClient.tsx');const view=uiHarness(C);
+ const text=()=>{const h=view.html();return h.slice(0,h.indexOf('양도소득세 계산 구조')).replace(/<option[\s\S]*?<\/option>/g,' ').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');};
+ const nodes=()=>view.nodes() as {props:{id?:string;onChange:(v:unknown)=>void}}[];
+ const field=(id: string)=>nodes().find(n=>n.props.id===id);
+ for(const [key,value] of Object.entries({transferPrice:'1000000000',acquisitionPrice:'600000000',expenses:'0',basicDeductionUsed:'0',acquisitionDate:'2020-03-02',transferDate:'2026-11-16',housesOwned:'2'}))view.change(key,value);
+ assert.equal(field('filingTiming'),undefined);
+ field('adjustedAtTransfer')!.props.onChange(true);
+ // 답하기 전: 하나로 정하지 않고 두 세액을 모두 보여 준다
+ let t=text();assert.match(t,/조건에 따라 세액이 달라집니다/);assert.match(t,/152,935,000원/);assert.match(t,/233,816,000원/);assert.doesNotMatch(t,/예상 총 부담세액/);
+ inspectCopy(view.html(),'양도세 조건별');
+ field('filingTiming')!.props.onChange('in2026');t=text();
+ assert.match(t,/예상 총 부담세액 \(지방소득세 포함\) 233,816,000 ?원/);assert.doesNotMatch(t,/152,935,000/);assert.equal(field('reliefTarget'),undefined);
+ field('filingTiming')!.props.onChange('from2027');field('reliefTarget')!.props.onChange('yes');t=text();
+ assert.match(t,/조건부 예상 양도소득세 \(국세만, 지방소득세 별도\) 152,935,000 ?원/);assert.match(t,/총 부담세액 미확정/);assert.doesNotMatch(t,/세후 남는 차익/);assert.doesNotMatch(t,/15,293,500/);
+ inspectCopy(view.html(),'양도세 조건부');
+ // 2027년 양도로 바꾸면 신고 시점을 묻지 않고, 2028년은 계산하지 않는다
+ view.change('transferDate','2027-02-15');assert.equal(field('filingTiming'),undefined);assert.match(text(),/152,935,000 ?원/);
+ view.change('transferDate','2028-01-01');t=text();assert.match(t,/계산할 수 없습니다/);assert.doesNotMatch(t,/152,935,000/);assert.equal(field('reliefTarget'),undefined);
+ // 숨은 답은 다른 조건의 결과를 바꾸지 않는다
+ view.change('transferDate','2027-02-15');view.change('housesOwned','1');t=text();
+ assert.match(t,/예상 총 부담세액 \(지방소득세 포함\)/);assert.doesNotMatch(t,/조건부/);assert.doesNotMatch(t,/152,935,000/);
+});
+test('양도세 장기거주 1주택은 2027년 양도분에만 추가 질문을 보여 주고 답에 따라 공제를 적용한다',()=>{
+ const {default:C}=load('src/app/capital-gains-tax-calculator/CapitalGainsTaxClient.tsx');const view=uiHarness(C);
+ const text=()=>{const h=view.html();return h.slice(0,h.indexOf('양도소득세 계산 구조')).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');};
+ const field=(id: string)=>(view.nodes() as {props:{id?:string;onChange:(v:unknown)=>void}}[]).find(n=>n.props.id===id);
+ for(const [key,value] of Object.entries({transferPrice:'2000000000',acquisitionPrice:'700000000',expenses:'0',basicDeductionUsed:'0',acquisitionDate:'2010-03-02',transferDate:'2026-12-31'}))view.change(key,value);
+ field('oneHouse')!.props.onChange(true);view.change('residenceMonths','120');
+ assert.equal(field('ownership'),undefined);assert.match(text(),/22,093,500 ?원/);
+ view.change('transferDate','2027-01-01');assert.ok(field('ownership'));assert.match(text(),/조건에 따라 세액이 달라집니다/);
+ field('relatedPartySale')!.props.onChange('no');field('ownership')!.props.onChange('sole');
+ assert.match(text(),/조건부 예상 총 부담세액 \(지방소득세 포함\) 14,520,000 ?원/);
+ field('relatedPartySale')!.props.onChange('yes');assert.match(text(),/예상 총 부담세액 \(지방소득세 포함\) 22,093,500 ?원/);assert.doesNotMatch(text(),/조건부/);
+ view.change('residenceMonths','119');assert.equal(field('ownership'),undefined);
+});
+test('양도세 거주기간이 보유기간보다 길면 오류와 최대 개월 수를 보이고 결과를 지우며, 고치면 다시 계산한다',()=>{
+ const {default:C}=load('src/app/capital-gains-tax-calculator/CapitalGainsTaxClient.tsx');const view=uiHarness(C);
+ const text=()=>{const h=view.html();return h.slice(0,h.indexOf('양도소득세 계산 구조')).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');};
+ const field=(id: string)=>(view.nodes() as {props:{id?:string;onChange:(v:unknown)=>void}}[]).find(n=>n.props.id===id);
+ for(const [key,value] of Object.entries({transferPrice:'2000000000',acquisitionPrice:'1000000000',expenses:'0',basicDeductionUsed:'0',acquisitionDate:'2023-01-01',transferDate:'2027-02-15'}))view.change(key,value);
+ field('oneHouse')!.props.onChange(true);
+ const good=()=>{assert.match(text(),/90,717,000 ?원/);assert.equal(field('residenceMonths-error'),undefined);assert.ok(view.props('ResultActions'));};
+ const bad=(pattern: RegExp)=>{assert.match(text(),pattern);assert.doesNotMatch(text(),/90,717,000|50,589,000|예상 총 부담세액/);assert.equal(view.props('ResultActions'),undefined);};
+ for(const months of ['48','49']){view.change('residenceMonths',months);good();}
+ for(const months of ['50','120','1200','99999999999999999999']){view.change('residenceMonths',months);bad(months.length>6?/0 이상의 정수/:/최대 49개월/);}
+ view.change('residenceMonths','48');good();
+ for(const months of ['-1','24.5','NaN','Infinity']){view.change('residenceMonths',months);bad(/개월 수를 숫자로 입력해 주세요/);}
+ // 날짜를 바꿔 보유기간이 짧아지면 바로 다시 검사한다
+ view.change('residenceMonths','48');good();
+ view.change('transferDate','2026-12-30');bad(/최대 47개월/);
+ view.change('transferDate','2026-12-31');assert.match(text(),/예상 총 부담세액/);
+ view.change('acquisitionDate','2023-01-02');bad(/최대 47개월/);
+ view.change('acquisitionDate','2023-01-01');view.change('transferDate','2027-02-15');good();
+ // 거주기간을 쓰지 않는 조건에서는 숨은 값이 계산을 막지 않는다
+ view.change('residenceMonths','120');bad(/최대 49개월/);
+ field('oneHouse')!.props.onChange(false);assert.equal(field('residenceMonths'),undefined);assert.match(text(),/예상 총 부담세액/);
+ field('oneHouse')!.props.onChange(true);bad(/최대 49개월/);
+ view.change('assetType','land');assert.match(text(),/예상 총 부담세액/);
+});
+test('양도세 신고 시점 안내는 휴일로 늦춰진 기한과 신고 유형을 구분해 보여 준다',()=>{
+ const {default:C}=load('src/app/capital-gains-tax-calculator/CapitalGainsTaxClient.tsx');const view=uiHarness(C);
+ const text=()=>{const h=view.html();return h.slice(0,h.indexOf('양도소득세 계산 구조')).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');};
+ const field=(id: string)=>(view.nodes() as {props:{id?:string;onChange:(v:unknown)=>void}}[]).find(n=>n.props.id===id);
+ for(const [key,value] of Object.entries({transferPrice:'1000000000',acquisitionPrice:'600000000',expenses:'0',basicDeductionUsed:'0',acquisitionDate:'2020-03-02',transferDate:'2026-08-16',housesOwned:'2'}))view.change(key,value);
+ field('adjustedAtTransfer')!.props.onChange(true);
+ for(const [date,due,base,label] of [['2026-08-16','2026-11-02','2026-10-31','2027년 5월 확정신고'],['2026-10-16','2026-12-31','','2027년 5월 확정신고'],['2026-11-16','2027-02-01','2027-01-31','2027년 예정·확정신고'],['2026-12-16','2027-03-02','2027-02-28','2027년 예정·확정신고']]){
+  view.change('transferDate',date);const t=text();
+  // 입력 안내와 결과 설명에 같은 날짜가 나온다
+  assert.equal(t.split(`예정신고 기한은 ${due}입니다`).length,3,date);
+  if(base)assert.equal(t.split(`휴일 때문에 ${base}에서 늦춰진`).length,3,date);else assert.doesNotMatch(t,/휴일 때문에/);
+  assert.ok(t.includes(label),date);assert.doesNotMatch(t,/2027년에 하는 신고는 다음 해 5월의 확정신고입니다/);
+  assert.match(t,/기한 후 신고, 이미 한 신고를 고치는 수정신고·경정청구는 이와 다릅니다/);
+ }
+});
 test('연말정산 선납 지방소득세 빈칸은 추정하지 않고 보류한다',()=>{
  const {default:C}=load('src/app/year-end-tax-calculator/YearEndTaxClient.tsx');const view=uiHarness(C);
  const set=(id: string,value: string)=>view.nodes().find((node: {props: {id?: string}})=>node.props.id===id)!.props.onChange(value);

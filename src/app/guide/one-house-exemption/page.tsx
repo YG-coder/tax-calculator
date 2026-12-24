@@ -74,14 +74,21 @@ export default function OneHouseExemptionGuidePage() {
             방식으로 안분합니다. 여기에 장기보유특별공제(보유·거주 기간에 따라 최대 80%)가 적용되어 실제
             세 부담은 더 줄어듭니다.
           </p>
+          <p className="mt-2">
+            2027년 1월 1일 이후 양도분부터는 보유기간 중 <strong>10년 이상 거주</strong>하고 양도가액이{' '}
+            <strong>30억 원 이하</strong>인 1세대 1주택의 기본공제가 연 250만 원에서 <strong>연 2,500만 원</strong>으로
+            늘어납니다. 특수관계인에게 양도하면 적용되지 않습니다. 1세대 1주택의 범위 등 세부 요건을 정할 시행령은
+            2026년 12월 24일 현재 공포되지 않았습니다.
+          </p>
         </section>
 
         <section>
           <h2 className="text-lg font-bold text-slate-800 mb-2">일시적 2주택 특례</h2>
           <p>
             이사 등으로 잠깐 2주택이 되는 경우, 일정 기간 내 종전 주택을 팔면 1주택으로 보아 비과세를
-            받을 수 있습니다. 일반적으로 새 집 취득일부터 <strong>3년 이내</strong> 종전 주택을 양도하고,
-            종전 주택이 2년 보유 요건을 갖춘 경우입니다. 세부 기간·요건은 취득 시기와 지역에 따라
+            받을 수 있습니다. 원칙적으로 새 집 취득일부터 <strong>3년 이내</strong>에 종전 주택을 양도하고,
+            종전 주택이 2년 보유 요건을 갖춘 경우입니다. 2026년 10월 1일 시행된 개정에 따라, 종전 주택이
+            조정대상지역에 있는 상태에서 조정대상지역의 새 집을 취득하면 <strong>2년 이내</strong>입니다. 세부 기간·요건은 취득 시기와 지역에 따라
             달라지므로 반드시 확인이 필요합니다.
           </p>
         </section>
@@ -154,8 +161,8 @@ export default function OneHouseExemptionGuidePage() {
         <section className="border-t pt-4 text-xs text-slate-500">
           <p className="font-semibold text-slate-700 mb-1">참고 자료</p>
           <ul className="list-disc pl-5 space-y-0.5">
-            <li>소득세법 제89조 (비과세 양도소득), 제95조 (장기보유특별공제)</li>
-            <li>소득세법 시행령 제154조 (1세대 1주택의 범위)</li>
+            <li>소득세법 제89조 (비과세 양도소득), 제95조 (장기보유특별공제), 제103조 제1항 단서 (장기거주 1주택 기본공제, 2027년 시행)</li>
+            <li>소득세법 시행령 제154조 (1세대 1주택의 범위), 제155조 제1항 (일시적 2주택)</li>
             <li>국세청 「양도소득세 안내」, 홈택스</li>
           </ul>
           <p className="mt-3">

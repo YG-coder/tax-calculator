@@ -10,16 +10,32 @@ import {
     CG_ASSET_LABELS,
     HEAVY_TAX_GRACE_LAST_DATE,
     HIGH_PRICE_HOUSE_THRESHOLD,
-    LAST_VERIFIED_CG_YEAR,
     calculateCapitalGains,
+    capitalGainsQuestions,
+    maxResidenceMonths,
+    parseCgDate,
+    preliminaryFilingDue,
+    preliminaryFilingText,
+    residenceMonthsProblem,
     type CapitalGainsInput,
     type CapitalGainsResult,
     type CgAssetType,
+    type CgOwnership,
+    type CgScenario,
+    type FilingTiming,
     type HouseCount,
+    type RelatedPartySale,
+    type ReliefTarget,
 } from '@/lib/tax/rules/capital-gains'
 import { requiredAmountError, amountError, amountValue, formatAmount } from '@/lib/utils/amount'
 
 const won = (n: number) => `${Math.round(n).toLocaleString('ko-KR')}원`
+
+/** 큰 금액이 카드 폭을 넘지 않게 글자 수에 맞춰 줄인다. 폭이 넉넉하면 원래 크기(2.25rem)다. */
+function headlineSize(amount: number): string {
+    const digits = String(Math.abs(Math.round(amount))).length
+    return `min(2.25rem, ${(70 / (digits * 0.65 + Math.floor((digits - 1) / 3) * 0.32 + 0.8)).toFixed(2)}vw)`
+}
 
 const ASSET_ORDER: CgAssetType[] = ['house', 'land', 'residencyRight', 'salesRight']
 
@@ -29,8 +45,46 @@ const HOUSE_COUNT_LABELS: Record<HouseCount, string> = {
     3: '3주택 이상',
 }
 
+const RELIEF_TARGET_LABELS: Record<ReliefTarget, string> = {
+    unknown: '모르겠음 (둘 다 보기)',
+    yes: '완화 대상 주택이다',
+    no: '완화 대상이 아니다',
+}
+
+const RELATED_PARTY_LABELS: Record<RelatedPartySale, string> = {
+    unknown: '선택하세요',
+    no: '특수관계인이 아니다',
+    yes: '특수관계인이다',
+}
+
+const OWNERSHIP_LABELS: Record<CgOwnership, string> = {
+    unknown: '선택하세요',
+    sole: '단독 소유, 한 번에 양도',
+    couple: '부부 공동 소유',
+    shared: '다른 공동 소유·분할 양도',
+}
+
+// 휴대폰에서 글자를 150~200%로 키운 화면(폭 19em 이하)에만 여백을 줄인다. em 기준이라 글자 100%에서는 적용되지 않는다.
 const selectClass =
-    'block w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base font-medium text-slate-900 transition-colors hover:border-slate-300 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500'
+    '[@media(max-width:19em)]:px-2 [@media(max-width:23.5em)]:pl-3 [@media(max-width:23.5em)]:pr-1 block w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base font-medium text-slate-900 transition-colors hover:border-slate-300 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500'
+
+const inputClass =
+    'calc-input [@media(max-width:19em)]:px-1.5 [@media(max-width:19em)]:text-[min(1rem,8.4vw)]'
+
+const dateClass =
+    'calc-input [@media(max-width:19em)]:px-1.5 [@media(max-width:19em)]:text-[min(1rem,7.4vw)]'
+
+const unitClass =
+    'pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-500 [@media(max-width:19em)]:static [@media(max-width:19em)]:block [@media(max-width:19em)]:translate-y-0 [@media(max-width:19em)]:text-right'
+
+/** 글자를 크게 키우면 선택 상자 안의 문구가 잘리므로 고른 항목을 아래에 줄바꿈해서 다시 적는다. */
+function SelectedText({ children }: { children: string }) {
+    return (
+        <p aria-hidden="true" data-selected-text className="mt-1 hidden text-sm font-medium text-slate-900 [@media(max-width:19em)]:block">
+            선택: {children}
+        </p>
+    )
+}
 
 function Toggle({
     id,
@@ -46,7 +100,7 @@ function Toggle({
     onChange: (v: boolean) => void
 }) {
     return (
-        <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4">
+        <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 [@media(max-width:19em)]:gap-2 [@media(max-width:19em)]:p-2">
             <input
                 id={id}
                 type="checkbox"
@@ -59,6 +113,71 @@ function Toggle({
                 {hint && <span className="mt-0.5 block text-xs text-slate-500">{hint}</span>}
             </label>
         </div>
+    )
+}
+
+function ChoiceField<T extends string>({
+    id,
+    label,
+    hint,
+    value,
+    options,
+    onChange,
+}: {
+    id: string
+    label: string
+    hint: string
+    value: T
+    options: Record<T, string>
+    onChange: (v: T) => void
+}) {
+    return (
+        <div>
+            <label htmlFor={id} className="calc-label">{label}</label>
+            <select
+                id={id}
+                value={value}
+                onChange={(e) => onChange(e.target.value as T)}
+                aria-describedby={`${id}-hint`}
+                className={selectClass}
+            >
+                {(Object.keys(options) as T[]).map((v) => (
+                    <option key={v} value={v}>{options[v]}</option>
+                ))}
+            </select>
+            <SelectedText>{options[value]}</SelectedText>
+            <p id={`${id}-hint`} className="calc-hint">{hint}</p>
+        </div>
+    )
+}
+
+/** 조건별 세액 한 묶음. 확정되지 않은 지방소득세와 합계는 금액 대신 "미확정"으로 적는다. */
+function ScenarioBlock({ scenario }: { scenario: CgScenario }) {
+    const rows: [string, string][] = [
+        ['기본공제', won(scenario.basicDeduction)],
+        ['과세표준', won(scenario.taxBase)],
+        ['양도소득세 (국세)', won(scenario.incomeTax)],
+        ['지방소득세', scenario.localTax === null ? '미확정' : won(scenario.localTax)],
+        ['합계', scenario.totalTax === null ? '미확정' : won(scenario.totalTax)],
+    ]
+    return (
+        <li className="rounded-xl border border-slate-200 p-4 [@media(max-width:19em)]:p-2">
+            <p className="mb-2 text-sm font-bold text-slate-800">{scenario.condition}</p>
+            <dl className="space-y-1">
+                {rows.map(([label, value]) => (
+                    <div key={label} className="flex flex-wrap justify-between gap-x-3 text-sm">
+                        <dt className="text-slate-600">{label}</dt>
+                        <dd className="ml-auto whitespace-nowrap [@media(max-width:19em)]:text-[min(0.875rem,8vw)] font-semibold tabular-nums text-slate-900">{value}</dd>
+                    </div>
+                ))}
+            </dl>
+            {scenario.localTaxUnderCurrentLaw !== null && (
+                <p className="mt-2 text-xs leading-relaxed text-slate-500">
+                    지방세법의 중과세율은 아직 완화되지 않았습니다. 현행 규정을 그대로 적용하면 지방소득세는{' '}
+                    {won(scenario.localTaxUnderCurrentLaw)}입니다.
+                </p>
+            )}
+        </li>
     )
 }
 
@@ -79,7 +198,10 @@ export default function CapitalGainsTaxClient() {
     const [heavyTaxExcluded, setHeavyTaxExcluded] = useState(false)
 
     const [basicDeductionUsed, setBasicDeductionUsed] = useState('')
-    const [assumeLatestRules, setAssumeLatestRules] = useState(false)
+    const [filingTiming, setFilingTiming] = useState<FilingTiming>('unknown')
+    const [reliefTarget, setReliefTarget] = useState<ReliefTarget>('unknown')
+    const [relatedPartySale, setRelatedPartySale] = useState<RelatedPartySale>('unknown')
+    const [ownership, setOwnership] = useState<CgOwnership>('unknown')
 
     const isHouse = assetType === 'house'
     const usesResidenceMonths = isHouse && oneHouse
@@ -88,48 +210,71 @@ export default function CapitalGainsTaxClient() {
         { id: 'transferPrice', label: '양도가액', value: transferPrice, set: setTransferPrice, hint: '실제 매도 금액 (실지거래가액)', required: true },
         { id: 'acquisitionPrice', label: '취득가액', value: acquisitionPrice, set: setAcquisitionPrice, hint: '실제 매입 금액 (실지거래가액)', required: true },
         { id: 'expenses', label: '필요경비', value: expenses, set: setExpenses, hint: '취득세·중개수수료·자본적 지출 등 (없으면 0 입력)', required: true },
-        { id: 'basicDeductionUsed', label: '올해 이미 사용한 기본공제', value: basicDeductionUsed, set: setBasicDeductionUsed, hint: '같은 과세기간에 다른 양도로 이미 공제받은 금액 (없으면 0 입력)', required: true },
+        { id: 'basicDeductionUsed', label: '올해 이미 사용한 기본공제', value: basicDeductionUsed, set: setBasicDeductionUsed, hint: '같은 해에 다른 부동산 양도로 이미 공제받은 금액 (없으면 0 입력)', required: true },
     ]
+
+    const maxMonths = maxResidenceMonths(acquisitionDate, transferDate)
 
     function residenceMonthsError(): string | null {
         const raw = residenceMonths.trim()
         if (raw === '') return '거주 개월 수를 입력해 주세요. 거주하지 않았다면 0을 입력하세요'
         if (!/^\d+$/.test(raw)) return '개월 수를 숫자로 입력해 주세요'
-        if (Number(raw) > 1200) return '1,200개월(100년) 이하로 입력해 주세요'
-        return null
+        if (maxMonths === null && Number(raw) > 1200) return '1,200개월(100년) 이하로 입력해 주세요'
+        return residenceMonthsProblem(Number(raw), acquisitionDate, transferDate)
     }
     const monthsError = usesResidenceMonths ? residenceMonthsError() : null
 
-    const ready =
+    const othersReady =
         amountValue(transferPrice) > 0 &&
         acquisitionPrice.trim() !== '' &&
         acquisitionDate !== '' &&
         transferDate !== '' &&
-        amountFields.every((f) => requiredAmountError(f.value) === null) &&
-        monthsError === null
+        amountFields.every((f) => requiredAmountError(f.value) === null)
+    const ready = othersReady && monthsError === null
+
+    const input: CapitalGainsInput = {
+        assetType,
+        transferPrice: amountValue(transferPrice),
+        acquisitionPrice: amountValue(acquisitionPrice),
+        expenses: amountValue(expenses),
+        acquisitionDate,
+        transferDate,
+        oneHouseOneHousehold: isHouse && oneHouse,
+        adjustedAreaAtAcquisition: isHouse && oneHouse && adjustedAtAcquisition,
+        residenceMonths: usesResidenceMonths && monthsError === null ? Number(residenceMonths) : 0,
+        housesOwned: isHouse ? housesOwned : 1,
+        adjustedAreaAtTransfer: isHouse && housesOwned > 1 && adjustedAtTransfer,
+        heavyTaxExcluded: isHouse && housesOwned > 1 && adjustedAtTransfer && heavyTaxExcluded,
+        basicDeductionUsed: amountValue(basicDeductionUsed),
+        filingTiming,
+        reliefTarget,
+        relatedPartySale,
+        ownership,
+    }
+    const questions = capitalGainsQuestions(input)
+    const asksRevision = questions.filingTiming || questions.reliefTarget || questions.longResidence
+
+    const parsedTransfer = parseCgDate(transferDate)
+    const filingDue = parsedTransfer ? preliminaryFilingDue(parsedTransfer) : ''
+    const filingTimingLabels: Record<FilingTiming, string> = {
+        unknown: '모르겠음 (둘 다 보기)',
+        in2026: '2026년에 신고 완료',
+        from2027:
+            filingDue !== '' && filingDue < '2027-01-01'
+                ? '2027년 5월 확정신고'
+                : '2027년 예정·확정신고',
+        other: '그 밖의 경우',
+    }
 
     function buildResult(): CapitalGainsResult | null {
-        if (!ready) return null
-        const input: CapitalGainsInput = {
-            assetType,
-            transferPrice: amountValue(transferPrice),
-            acquisitionPrice: amountValue(acquisitionPrice),
-            expenses: amountValue(expenses),
-            acquisitionDate,
-            transferDate,
-            oneHouseOneHousehold: isHouse && oneHouse,
-            adjustedAreaAtAcquisition: isHouse && adjustedAtAcquisition,
-            residenceMonths: usesResidenceMonths && residenceMonths.trim() !== '' ? Number(residenceMonths) : 0,
-            housesOwned: isHouse ? housesOwned : 1,
-            adjustedAreaAtTransfer: isHouse && adjustedAtTransfer,
-            heavyTaxExcluded,
-            basicDeductionUsed: amountValue(basicDeductionUsed),
-            assumeLatestRules,
-        }
-        return calculateCapitalGains(input)
+        return ready ? calculateCapitalGains(input) : null
     }
 
     const result: CapitalGainsResult | null = buildResult()
+
+    const isOpen = result?.ok === true && result.settlement === 'open'
+    const isConditional = result?.ok === true && result.settlement === 'conditional'
+    const attentionNotes = result?.ok ? [...result.settlementReasons, ...result.verificationNotes] : []
 
     const summaryLines = result?.ok
         ? [
@@ -140,13 +285,13 @@ export default function CapitalGainsTaxClient() {
         : []
 
     return (
-        <main className="mx-auto max-w-3xl px-4 py-10">
+        <main className="mx-auto max-w-3xl px-4 py-10 [@media(max-width:19em)]:px-2">
             <h1 className="mb-2 text-3xl font-bold">양도소득세 계산기</h1>
             <p className="mb-6 text-slate-500">
                 장기보유특별공제 · 1세대 1주택 비과세 · 단기 보유 세율 · 조정대상지역 다주택 중과까지 반영 · 참고용
             </p>
 
-            <div className="calc-card space-y-5 p-6">
+            <div className="calc-card space-y-5 p-6 [@media(max-width:19em)]:p-2">
                 <h2 className="text-base font-bold text-slate-800">양도 정보 입력</h2>
 
                 <div>
@@ -161,6 +306,7 @@ export default function CapitalGainsTaxClient() {
                             <option key={v} value={v}>{CG_ASSET_LABELS[v]}</option>
                         ))}
                     </select>
+                    <SelectedText>{CG_ASSET_LABELS[assetType]}</SelectedText>
                     <p className="calc-hint">주택·조합원입주권·분양권은 단기 보유 세율이 다릅니다.</p>
                 </div>
 
@@ -180,9 +326,9 @@ export default function CapitalGainsTaxClient() {
                                 aria-invalid={amountError(value) !== null}
                                 aria-describedby={amountError(value) ? `${id}-error` : `${id}-hint`}
                                 placeholder="예: 500,000,000"
-                                className="calc-input pr-8"
+                                className={`${inputClass} pr-8`}
                             />
-                            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">원</span>
+                            <span className={unitClass}>원</span>
                         </div>
                         {amountError(value) && (
                             <p id={`${id}-error`} role="alert" className="mt-1 text-xs font-semibold text-red-600">
@@ -193,7 +339,7 @@ export default function CapitalGainsTaxClient() {
                     </div>
                 ))}
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 [@media(min-width:40em)]:grid-cols-2">
                     <div>
                         <label htmlFor="acquisitionDate" className="calc-label">취득일 <span className="text-red-400">*</span></label>
                         <input
@@ -202,7 +348,7 @@ export default function CapitalGainsTaxClient() {
                             value={acquisitionDate}
                             onChange={(e) => setAcquisitionDate(e.target.value)}
                             aria-describedby="acquisitionDate-hint"
-                            className="calc-input"
+                            className={dateClass}
                         />
                         <p id="acquisitionDate-hint" className="calc-hint">원칙적으로 대금 청산일 (「소득세법」 제98조)</p>
                     </div>
@@ -214,14 +360,14 @@ export default function CapitalGainsTaxClient() {
                             value={transferDate}
                             onChange={(e) => setTransferDate(e.target.value)}
                             aria-describedby="transferDate-hint"
-                            className="calc-input"
+                            className={dateClass}
                         />
-                        <p id="transferDate-hint" className="calc-hint">세율·공제표는 양도 연도 기준으로 적용됩니다</p>
+                        <p id="transferDate-hint" className="calc-hint">양도일에 맞는 규정을 적용합니다 (2023년~2027년 양도분)</p>
                     </div>
                 </div>
 
                 {isHouse && (
-                    <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
+                    <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-4 [@media(max-width:19em)]:border-0 [@media(max-width:19em)]:bg-transparent [@media(max-width:19em)]:p-0">
                         <h3 className="text-sm font-bold text-slate-800">주택 정보</h3>
 
                         <Toggle
@@ -256,9 +402,9 @@ export default function CapitalGainsTaxClient() {
                                         aria-invalid={monthsError !== null}
                                         aria-describedby={monthsError ? 'residenceMonths-error' : 'residenceMonths-hint'}
                                         placeholder="예: 24"
-                                        className="calc-input pr-14"
+                                        className={`${inputClass} pr-14`}
                                     />
-                                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">개월</span>
+                                    <span className={unitClass}>개월</span>
                                 </div>
                                 {monthsError && (
                                     <p id="residenceMonths-error" role="alert" className="mt-1 text-xs font-semibold text-red-600">
@@ -266,7 +412,9 @@ export default function CapitalGainsTaxClient() {
                                     </p>
                                 )}
                                 <p id="residenceMonths-hint" className="calc-hint">
-                                    거주 2년(24개월) 이상이어야 장기보유특별공제 표 2가 적용됩니다.
+                                    거주 2년(24개월) 이상이어야 장기보유특별공제 표 2가 적용됩니다. 취득일부터 양도일까지 실제로 산
+                                    기간 중 채운 개월 수만 입력하세요.
+                                    {maxMonths !== null && ` 입력한 날짜로는 최대 ${maxMonths.toLocaleString('ko-KR')}개월입니다.`}
                                 </p>
                             </div>
                         )}
@@ -310,20 +458,62 @@ export default function CapitalGainsTaxClient() {
                     </div>
                 )}
 
-                {transferDate !== '' && Number(transferDate.slice(0, 4)) > LAST_VERIFIED_CG_YEAR && (
-                    <Toggle
-                        id="assumeLatestRules"
-                        label={`${LAST_VERIFIED_CG_YEAR}년 기준을 가정하고 계산한다`}
-                        hint={`양도 연도가 ${LAST_VERIFIED_CG_YEAR}년 이후입니다. 이 계산기가 법령 원문으로 확인한 마지막 연도의 세율·공제표를 그대로 적용합니다.`}
-                        checked={assumeLatestRules}
-                        onChange={setAssumeLatestRules}
-                    />
+                {asksRevision && (
+                    <div className="space-y-4 rounded-2xl border border-blue-200 bg-blue-50/60 p-4 [@media(max-width:19em)]:border-0 [@media(max-width:19em)]:bg-transparent [@media(max-width:19em)]:p-0">
+                        <h3 className="text-sm font-bold text-slate-800">2027년 시행 개정 규정 확인</h3>
+                        {questions.filingTiming && (
+                            <ChoiceField
+                                id="filingTiming"
+                                label="양도소득세를 언제 처음 신고하나요?"
+                                hint={`2026년 5월 10일부터 12월 31일까지 양도한 주택은 신고 시점에 따라 중과세율이 다를 수 있습니다. ${parsedTransfer ? preliminaryFilingText(parsedTransfer) : ''} 기한을 넘기면 가산세가 붙을 수 있습니다. ‘그 밖의 경우’는 2026년에 예정신고한 뒤 2027년에 다시 확정신고하거나 기한 후 신고·수정신고·경정청구를 하는 경우입니다.`}
+                                value={filingTiming}
+                                options={filingTimingLabels}
+                                onChange={setFilingTiming}
+                            />
+                        )}
+                        {questions.reliefTarget && (
+                            <ChoiceField
+                                id="reliefTarget"
+                                label="중과 완화 대상 주택인가요?"
+                                hint="대상 주택을 정할 시행령이 아직 공포되지 않았습니다. 정부 세제개편안은 2년 이상 보유한 주택으로 설명했습니다. 중과가 아예 배제되는 주택이면 위에서 ‘중과 배제 대상’을 선택하세요."
+                                value={reliefTarget}
+                                options={RELIEF_TARGET_LABELS}
+                                onChange={setReliefTarget}
+                            />
+                        )}
+                        {questions.longResidence && (
+                            <>
+                                <p className="text-xs leading-relaxed text-slate-600">
+                                    10년 이상 거주하고 양도가액이 30억원 이하인 1세대 1주택은 기본공제가 연 2,500만원일 수
+                                    있습니다. 아래 두 가지를 선택해 주세요.
+                                </p>
+                                <ChoiceField
+                                    id="relatedPartySale"
+                                    label="집을 사는 사람이 특수관계인인가요?"
+                                    hint="배우자·친족 등 특수관계인에게 양도하면 이 공제를 받을 수 없습니다. 특수관계인의 범위를 정할 시행령은 아직 공포되지 않았습니다."
+                                    value={relatedPartySale}
+                                    options={RELATED_PARTY_LABELS}
+                                    onChange={setRelatedPartySale}
+                                />
+                                <ChoiceField
+                                    id="ownership"
+                                    label="소유·양도 형태"
+                                    hint="공동 소유나 분할 양도이면 공제액을 나누는 방법이 다릅니다."
+                                    value={ownership}
+                                    options={OWNERSHIP_LABELS}
+                                    onChange={setOwnership}
+                                />
+                            </>
+                        )}
+                    </div>
                 )}
             </div>
 
             {result === null ? (
-                <div className="mt-6 flex h-36 items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 text-sm text-slate-500">
-                    양도가액·취득가액과 취득일·양도일을 입력하면 계산됩니다
+                <div className="mt-6 flex min-h-36 items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 p-4 text-center text-sm text-slate-500">
+                    {othersReady && monthsError
+                        ? '거주기간을 바르게 입력하면 계산됩니다'
+                        : '양도가액·취득가액과 취득일·양도일을 입력하면 계산됩니다'}
                 </div>
             ) : !result.ok ? (
                 <div className="calc-card mt-6 border-red-100 bg-red-50 p-5" role="alert">
@@ -333,14 +523,26 @@ export default function CapitalGainsTaxClient() {
                     </ul>
                 </div>
             ) : (
-                <div className="animate-slide-up mt-6 space-y-4" aria-live="polite">
-                    <div className="rounded-2xl p-6 text-white" style={{ background: 'linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%)' }}>
-                        <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-blue-100">
-                            예상 총 부담세액 (지방소득세 포함)
-                        </p>
-                        <p className="text-4xl font-black tabular-nums">
-                            {result.totalTax.toLocaleString('ko-KR')}<span className="ml-1 text-2xl font-bold">원</span>
-                        </p>
+                <div className="animate-slide-up mt-6 space-y-4 break-keep [overflow-wrap:anywhere] [@media(max-width:19em)]:[&>.calc-card]:p-2" aria-live="polite">
+                    <div className="rounded-2xl p-6 text-white [@media(max-width:19em)]:p-3" style={{ background: 'linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%)' }}>
+                        {isOpen ? (
+                            <>
+                                <p className="mb-1 text-xs font-semibold tracking-widest text-blue-100">조건별 예상 세액</p>
+                                <p className="text-2xl font-black">조건에 따라 세액이 달라집니다</p>
+                            </>
+                        ) : (
+                            <>
+                                <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-blue-100">
+                                    {isConditional && '조건부 '}
+                                    {result.totalTax === null
+                                        ? '예상 양도소득세 (국세만, 지방소득세 별도)'
+                                        : '예상 총 부담세액 (지방소득세 포함)'}
+                                </p>
+                                <p className="whitespace-nowrap text-4xl font-black tabular-nums" style={{ fontSize: headlineSize(result.totalTax ?? result.incomeTax) }}>
+                                    {(result.totalTax ?? result.incomeTax).toLocaleString('ko-KR')}<span className="ml-1 text-[0.667em] font-bold">원</span>
+                                </p>
+                            </>
+                        )}
                         <p className="mt-2 text-sm text-blue-100">
                             보유 {result.holdingYears}년 · 양도차익 {won(result.grossGain)}
                             {result.exemption?.fullyExempt && ' · 1세대 1주택 비과세'}
@@ -351,6 +553,20 @@ export default function CapitalGainsTaxClient() {
                             </p>
                         )}
                     </div>
+
+                    {result.scenarios.length > 0 && (
+                        <div className="calc-card p-5">
+                            <h3 className="mb-1 text-sm font-bold text-slate-700">조건별 세액 비교</h3>
+                            <p className="mb-3 text-xs leading-relaxed text-slate-500">
+                                {isOpen
+                                    ? '아래 조건 중 어느 쪽인지 정해지지 않아 세액을 하나로 정하지 않았습니다.'
+                                    : '위 금액은 첫 번째 조건이 맞을 때의 세액입니다. 맞지 않으면 두 번째 세액입니다.'}
+                            </p>
+                            <ul className="space-y-3">
+                                {result.scenarios.map((c) => <ScenarioBlock key={c.key} scenario={c} />)}
+                            </ul>
+                        </div>
+                    )}
 
                     {result.exemption?.fullyExempt && (
                         <div className="calc-card border-emerald-100 bg-emerald-50 p-5">
@@ -366,9 +582,9 @@ export default function CapitalGainsTaxClient() {
                         <ol className="space-y-3">
                             {result.steps.map((s) => (
                                 <li key={s.label} className="border-b border-slate-100 pb-3 last:border-0 last:pb-0">
-                                    <div className="flex items-start justify-between gap-3">
+                                    <div className="flex flex-wrap items-start justify-between gap-x-3">
                                         <span className="text-sm font-semibold text-slate-700">{s.label}</span>
-                                        <span className="whitespace-nowrap text-sm font-bold tabular-nums text-slate-900">{s.value}</span>
+                                        <span className="ml-auto whitespace-nowrap text-right text-sm font-bold tabular-nums text-slate-900 [@media(max-width:19em)]:whitespace-normal">{s.value}</span>
                                     </div>
                                     <p className="mt-1 text-xs leading-relaxed text-slate-500">{s.expression}</p>
                                 </li>
@@ -376,46 +592,50 @@ export default function CapitalGainsTaxClient() {
                         </ol>
                     </div>
 
-                    <dl className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
-                        <div className="flex items-center justify-between px-5 py-3.5">
+                    <dl className="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                        <div className="flex flex-wrap items-center justify-between gap-x-3 px-5 py-3.5 [@media(max-width:19em)]:px-2">
                             <dt className="text-sm text-slate-600">보유기간</dt>
-                            <dd className="text-sm font-semibold text-slate-900">
+                            <dd className="ml-auto whitespace-nowrap text-sm font-semibold text-slate-900">
                                 {result.holdingYears}년 ({result.holdingDays.toLocaleString('ko-KR')}일)
                             </dd>
                         </div>
-                        <div className="flex items-center justify-between px-5 py-3.5">
+                        {!isOpen && (<>
+                        <div className="flex flex-wrap items-center justify-between gap-x-3 px-5 py-3.5 [@media(max-width:19em)]:px-2">
                             <dt className="text-sm text-slate-600">적용 세율</dt>
-                            <dd className="max-w-[60%] text-right text-sm font-semibold text-slate-900">{result.rate.label}</dd>
+                            <dd className="ml-auto max-w-[60%] text-right text-sm [@media(max-width:19em)]:max-w-full font-semibold text-slate-900">{result.rate.label}</dd>
                         </div>
-                        <div className="flex items-center justify-between px-5 py-3.5">
-                            <dt className="text-sm text-slate-600">양도소득세</dt>
-                            <dd className="text-sm font-semibold text-slate-900">{won(result.incomeTax)}</dd>
+                        <div className="flex flex-wrap items-center justify-between gap-x-3 px-5 py-3.5 [@media(max-width:19em)]:px-2">
+                            <dt className="text-sm text-slate-600">양도소득세 (국세)</dt>
+                            <dd className="ml-auto whitespace-nowrap text-sm font-semibold text-slate-900">{won(result.incomeTax)}</dd>
                         </div>
-                        <div className="flex items-center justify-between px-5 py-3.5">
-                            <dt className="text-sm text-slate-600">지방소득세 (10%)</dt>
-                            <dd className="text-sm font-semibold text-slate-900">{won(result.localTax)}</dd>
+                        <div className="flex flex-wrap items-center justify-between gap-x-3 px-5 py-3.5 [@media(max-width:19em)]:px-2">
+                            <dt className="text-sm text-slate-600">지방소득세{result.localTax !== null && ' (10%)'}</dt>
+                            <dd className="ml-auto whitespace-nowrap text-sm font-semibold text-slate-900">{result.localTax === null ? '미확정' : won(result.localTax)}</dd>
                         </div>
-                        <div className="flex items-center justify-between bg-slate-50 px-5 py-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-x-3 bg-slate-50 px-5 py-3.5 [@media(max-width:19em)]:px-2">
                             <dt className="text-sm font-semibold text-slate-800">총 부담세액</dt>
-                            <dd className="text-base font-bold text-slate-900">{won(result.totalTax)}</dd>
+                            <dd className="ml-auto whitespace-nowrap text-base font-bold text-slate-900">{result.totalTax === null ? '미확정' : won(result.totalTax)}</dd>
                         </div>
-                        <div className="flex items-center justify-between px-5 py-3.5">
-                            <dt className="text-sm text-slate-600">세후 남는 차익</dt>
-                            <dd className="text-sm font-semibold text-slate-900">{won(result.netProceeds)}</dd>
-                        </div>
+                        {result.netProceeds !== null && (
+                            <div className="flex flex-wrap items-center justify-between gap-x-3 px-5 py-3.5 [@media(max-width:19em)]:px-2">
+                                <dt className="text-sm text-slate-600">세후 남는 차익</dt>
+                                <dd className="ml-auto whitespace-nowrap text-sm font-semibold text-slate-900">{won(result.netProceeds)}</dd>
+                            </div>
+                        )}
+                        </>)}
                     </dl>
 
-                    {result.rate.compared.length > 1 && (
+                    {!isOpen && result.rate.compared.length > 1 && (
                         <div className="calc-card p-5">
                             <h3 className="mb-2 text-sm font-bold text-slate-700">세율 경합 비교</h3>
                             <p className="mb-3 text-xs text-slate-500">
-                                「소득세법」 제104조 제7항 후단에 따라 두 산출세액 중 큰 금액을 적용합니다.
+                                「소득세법」 제104조 {result.year >= 2027 ? '제9항' : '제7항 후단'}에 따라 두 산출세액 중 큰 금액을 적용합니다.
                             </p>
                             <ul className="space-y-2">
                                 {result.rate.compared.map((c) => (
-                                    <li key={c.label} className="flex justify-between text-sm">
+                                    <li key={c.label} className="flex flex-wrap justify-between gap-x-3 text-sm">
                                         <span className="text-slate-600">{c.label}</span>
-                                        <span className={`font-bold tabular-nums ${c.tax === result.incomeTax ? 'text-blue-600' : 'text-slate-500'}`}>
+                                        <span className={`ml-auto whitespace-nowrap font-bold tabular-nums ${c.tax === result.incomeTax ? 'text-blue-600' : 'text-slate-500'}`}>
                                             {won(c.tax)}
                                         </span>
                                     </li>
@@ -432,9 +652,9 @@ export default function CapitalGainsTaxClient() {
                             </p>
                             <ul className="space-y-1.5">
                                 {result.thresholds.map((t) => (
-                                    <li key={t.years} className="flex justify-between text-sm">
+                                    <li key={t.years} className="flex flex-wrap justify-between gap-x-3 text-sm">
                                         <span className="text-slate-600">{t.years}년 충족일</span>
-                                        <span className={`font-semibold tabular-nums ${t.met ? 'text-emerald-600' : 'text-slate-500'}`}>
+                                        <span className={`ml-auto whitespace-nowrap text-right font-semibold tabular-nums [@media(max-width:19em)]:whitespace-normal ${t.met ? 'text-emerald-600' : 'text-slate-500'}`}>
                                             {t.date} {t.met ? '충족' : '미충족'}
                                         </span>
                                     </li>
@@ -443,11 +663,11 @@ export default function CapitalGainsTaxClient() {
                         </div>
                     )}
 
-                    {result.verificationNotes.length > 0 && (
+                    {attentionNotes.length > 0 && (
                         <div className="calc-card border-orange-100 bg-orange-50 p-5">
                             <p className="mb-2 text-sm font-bold text-orange-800">확인이 필요한 항목</p>
                             <ul className="list-disc space-y-1 pl-5 text-sm text-orange-800">
-                                {result.verificationNotes.map((n) => <li key={n}>{n}</li>)}
+                                {attentionNotes.map((n) => <li key={n}>{n}</li>)}
                             </ul>
                         </div>
                     )}
@@ -472,10 +692,11 @@ export default function CapitalGainsTaxClient() {
                     </div>
 
                     <ResultActions
-                        title={`양도소득세 예상액 — ${CG_ASSET_LABELS[assetType]} (${result.year}년 양도)`}
+                        title={`양도소득세 ${isOpen ? '조건별 예상액' : isConditional ? '조건부 예상액' : '예상액'} — ${CG_ASSET_LABELS[assetType]} (${result.year}년 양도)`}
                         lines={summaryLines}
                         footer={[
-                            '근거: 소득세법 제89조·제95조·제103조·제104조, 같은 법 시행령 제154조·제156조·제159조의4·제160조·제167조의3',
+                            ...result.settlementReasons,
+                            '근거: 소득세법(법률 제22151호) 제89조·제95조·제103조·제104조와 부칙 제14조, 같은 법 시행령 제154조·제156조·제159조의4·제160조·제167조의3·제167조의10, 지방세법 제103조의3',
                             '이 결과는 참고용이며 세무 자문이 아닙니다. 실제 신고 세액은 국세청 홈택스에서 확인하세요.',
                             'taxsim.kr 양도소득세 계산기',
                         ]}
@@ -488,8 +709,9 @@ export default function CapitalGainsTaxClient() {
                     <h2 className="mb-3 text-lg font-bold text-slate-800">양도소득세 계산 구조</h2>
                     <p>
                         <strong>양도차익 = 양도가액 − 취득가액 − 필요경비</strong> 로 시작합니다. 여기서 장기보유특별공제를 빼면
-                        양도소득금액이 되고, 연 250만원의 기본공제를 뺀 과세표준에 세율을 적용합니다. 양도소득세는 소득세의
-                        한 종류이므로 <strong>산출세액의 10%가 지방소득세로 추가</strong>됩니다.
+                        양도소득금액이 되고, 연 250만원의 기본공제를 뺀 과세표준에 세율을 적용합니다. 지방소득세는
+                        <strong> 대체로 산출세액의 10%</strong>입니다. 다만 2027년 다주택 중과 완화는 지방세법에 아직
+                        반영되지 않아, 이 경우에는 지방소득세와 합계를 확정 금액으로 표시하지 않습니다.
                     </p>
                 </div>
 
@@ -575,15 +797,63 @@ export default function CapitalGainsTaxClient() {
                 </div>
 
                 <div>
+                    <h2 className="mb-3 text-lg font-bold text-slate-800">장기거주 1주택 기본공제 2,500만원 (2027년 양도분부터)</h2>
+                    <p className="mb-2">
+                        2027년 1월 1일 이후 양도하는 1세대 1주택 가운데 <strong>보유기간 중 거주기간이 10년 이상이고
+                        양도가액이 30억원 이하</strong>인 주택은 기본공제가 연 250만원에서 <strong>연 2,500만원</strong>으로
+                        늘어납니다. 250만원에 더하는 금액이 아니며, 특수관계인에게 양도하면 적용되지 않습니다. 250만원을
+                        넘는 부분은 그 주택의 양도소득금액에서만 공제합니다. (법 제103조 제1항 단서)
+                    </p>
+                    <p>
+                        1세대 1주택과 특수관계인의 범위, 공동 소유 주택의 공제액을 나누는 방법은 시행령으로 정합니다.
+                        이 시행령은 2026년 12월 24일 현재 공포되지 않아, 계산 결과를 조건부로 표시합니다.
+                    </p>
+                </div>
+
+                <div>
                     <h2 className="mb-3 text-lg font-bold text-slate-800">조정대상지역 다주택 중과</h2>
                     <p className="mb-2">
                         조정대상지역에 있는 주택을 1세대 2주택이면 기본세율 + 20%p, 3주택 이상이면 기본세율 + 30%p로 과세하고
                         <strong> 장기보유특별공제를 적용하지 않습니다</strong>. 보유기간이 2년 미만이면 중과세액과 단기 보유
-                        세액 중 큰 금액을 적용합니다. (법 제104조 제7항)
+                        세액 중 큰 금액을 적용합니다. (법 제104조 제7항·제9항)
+                    </p>
+                    <p className="mb-3">
+                        이 가운데 <strong>시행령으로 정하는 주택</strong>은 가산세율이 한시적으로 낮아집니다. 장기보유특별공제는
+                        완화되는 경우에도 적용하지 않습니다. (법 제104조 제8항, 법률 제22151호 부칙 제14조)
+                    </p>
+                    <div className="mb-3 overflow-x-auto" tabIndex={0}>
+                        <table className="w-full min-w-[460px] border-collapse text-xs">
+                            <thead>
+                                <tr className="bg-slate-50">
+                                    <th className="px-3 py-2 text-left font-semibold text-slate-600">양도 시기</th>
+                                    <th className="px-3 py-2 text-right font-semibold text-slate-600">2주택</th>
+                                    <th className="px-3 py-2 text-right font-semibold text-slate-600">3주택 이상</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                                {[
+                                    ['일반 중과', '+20%p', '+30%p'],
+                                    ['2027년 양도, 완화 대상 주택', '+5%p', '+10%p'],
+                                    ['2026년 5월 10일~12월 31일 양도, 완화 대상 주택을 2027년 이후 예정신고·확정신고', '+5%p', '+10%p'],
+                                ].map(([period, two, three]) => (
+                                    <tr key={period} className="bg-white">
+                                        <td className="px-3 py-2 text-slate-600">{period}</td>
+                                        <td className="px-3 py-2 text-right font-bold text-blue-600">{two}</td>
+                                        <td className="px-3 py-2 text-right font-bold text-blue-600">{three}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                    <p className="mb-2">
+                        대상 주택을 정할 시행령은 2026년 12월 24일 현재 공포되지 않았습니다. 양도소득세(국세)만 완화되었고
+                        지방세법의 중과세율(+2%p·+3%p)은 그대로이므로, 완화된 경우의 지방소득세를 국세의 10%로 계산하지
+                        않습니다.
                     </p>
                     <p>
                         보유기간 2년 이상 주택에 대한 중과 한시 배제는 <strong>{HEAVY_TAX_GRACE_LAST_DATE} 양도분까지</strong>였습니다
-                        (영 제167조의3 제1항 제12호의2). 다만 그날까지 매매계약을 체결한 주택에는 경과조치가 있고,
+                        (영 제167조의3 제1항 제12호의2). 이 기간의 양도는 자동으로 중과하지 않습니다. 그날까지 토지거래허가를
+                        신청했거나 매매계약을 체결하고 계약금을 받은 주택에는 경과조치가 있고,
                         장기임대주택·상속주택·기준시가 3억원 이하 지방 저가주택 등은 계속 중과에서 제외됩니다.
                     </p>
                 </div>
@@ -593,7 +863,14 @@ export default function CapitalGainsTaxClient() {
                     <p>
                         부동산 등의 양도소득세는 <strong>양도일이 속하는 달의 말일부터 2개월 이내</strong>에 예정신고·납부합니다.
                         같은 해에 두 건 이상 양도했다면 다음 해 5월에 확정신고로 합산 정산합니다. 납부세액이 1,000만원을
-                        초과하면 2개월 분납이 가능합니다.
+                        초과하면 2개월 분납이 가능합니다. 예정신고 기한을 넘기면 가산세가 붙을 수 있습니다.
+                    </p>
+                    <p className="mt-2">
+                        기한 마지막 날이 토요일·일요일·공휴일·대체공휴일·노동절이면 휴일이 끝난 다음 날까지 신고할 수
+                        있습니다(「국세기본법」 제5조 제1항). 그래서 2026년 8월 양도분은 {preliminaryFilingDue({ y: 2026, m: 8 })},
+                        11월 양도분은 {preliminaryFilingDue({ y: 2026, m: 11 })}, 12월 양도분은{' '}
+                        {preliminaryFilingDue({ y: 2026, m: 12 })}까지입니다. 임시공휴일이 새로 지정되면 달라질 수 있고,
+                        토지거래허가를 받기 전에 대금을 청산한 토지와 부담부증여는 기한을 세는 방법이 다릅니다.
                     </p>
                 </div>
 
@@ -618,10 +895,35 @@ export default function CapitalGainsTaxClient() {
                             </p>
                         </div>
                         <div className="rounded-xl border border-slate-100 p-4">
+                            <p className="mb-1 font-semibold text-slate-800">Q. 거주기간은 몇 개월까지 입력할 수 있나요?</p>
+                            <p>
+                                취득일부터 양도일까지 채운 개월 수까지입니다. 2023년 1월 1일에 취득해 2027년 2월 15일에 양도하면
+                                최대 49개월입니다. 취득하기 전에 세입자로 산 기간은 넣지 않습니다. 재건축한 주택이나 같은 세대원에게
+                                상속받은 주택처럼 이전 거주기간을 합산하는 경우(영 제154조 제8항)는 이 계산기에서 지원하지 않습니다.
+                            </p>
+                        </div>
+                        <div className="rounded-xl border border-slate-100 p-4">
                             <p className="mb-1 font-semibold text-slate-800">Q. 분양권도 장기보유특별공제를 받나요?</p>
                             <p>
                                 받지 못합니다. 분양권은 보유기간과 무관하게 60%(1년 미만 70%)의 단일세율이 적용되고 장기보유
                                 특별공제 대상이 아닙니다.
+                            </p>
+                        </div>
+                        <div className="rounded-xl border border-slate-100 p-4">
+                            <p className="mb-1 font-semibold text-slate-800">Q. 2026년에 판 집도 완화된 중과세율을 적용받나요?</p>
+                            <p>
+                                2026년 5월 10일부터 12월 31일까지 양도한 완화 대상 주택을 2027년 1월 1일 이후 예정신고나
+                                확정신고하는 경우에 적용됩니다. (법률 제22151호 부칙 제14조 제2항) 예정신고는 양도한 달의 말일부터 2개월
+                                안에, 확정신고는 2027년 5월에 하는 신고입니다. 2026년에 예정신고를 마친 뒤
+                                다시 확정신고하는 경우와 기한 후 신고·수정신고·경정청구는 국세청 안내를 확인하지 못해 두 경우의
+                                세액을 함께 보여 드립니다.
+                            </p>
+                        </div>
+                        <div className="rounded-xl border border-slate-100 p-4">
+                            <p className="mb-1 font-semibold text-slate-800">Q. 2028년에 팔 집도 계산할 수 있나요?</p>
+                            <p>
+                                아직 지원하지 않습니다. 2028년 1월 1일 이후 양도분부터 장기보유특별공제가 장기거주·장기보유
+                                소득공제로 바뀌고 다주택 중과세율도 달라집니다. (법률 제22151호 부칙 제1조·제11조)
                             </p>
                         </div>
                         <div className="rounded-xl border border-slate-100 p-4">

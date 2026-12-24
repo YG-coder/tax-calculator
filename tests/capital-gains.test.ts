@@ -54,9 +54,13 @@ describe("보유기간 경계", () => {
     assert.equal(completedYears(acq, Date.parse("2026-01-01T00:00:00Z")), 2);
   });
 
-  it("2월 29일 취득은 응당일이 없는 해에 그 달 말일을 기준으로 한다", () => {
+  // 기대값 정정(2026-12-24): 처음에는 1년 만료일을 2025-02-27로 적었다. 말일(2월 28일)을 같은 날로 보고 하루를 더 뺀 값이다.
+  // 「민법」 제160조 제3항은 해당일이 없으면 그 월의 말일로 만료한다고 정하므로 2025-02-28로 고쳤다.
+  it("2월 29일 취득은 같은 날이 없는 해에 그 달 말일에 만료한다", () => {
     const leap = parseCgDate("2024-02-29")!;
-    assert.equal(new Date(yearThresholdDate(leap, 1)).toISOString().slice(0, 10), "2025-02-27");
+    assert.equal(new Date(yearThresholdDate(leap, 1)).toISOString().slice(0, 10), "2025-02-28");
+    assert.equal(new Date(yearThresholdDate(leap, 2)).toISOString().slice(0, 10), "2026-02-28");
+    assert.equal(new Date(yearThresholdDate(leap, 3)).toISOString().slice(0, 10), "2027-02-28");
     assert.equal(new Date(yearThresholdDate(leap, 4)).toISOString().slice(0, 10), "2028-02-28");
   });
 
@@ -386,9 +390,14 @@ describe("조정대상지역 다주택 중과", () => {
     assert.equal(r.notes.some((n) => n.includes("2026-05-09")), true);
   });
 
-  it("한시 배제 기간 내 양도에는 배제 안내가 붙는다", () => {
+  it("한시 배제 기간 내 양도는 보유 2년 이상이면 중과하지 않고 안내가 붙는다", () => {
     const r = heavy(3, { transferDate: "2026-05-09" });
     assert.equal(r.notes.some((n) => n.includes("제167조의3")), true);
+    assert.equal(r.rate.surcharge, 0);
+    assert.equal(r.longTerm.table, "표1");
+    assert.equal(heavy(3, { transferDate: "2026-05-10" }).rate.surcharge, 0.3);
+    // 보유 2년 미만은 한시 배제 대상이 아니다
+    assert.equal(heavy(3, { acquisitionDate: "2025-01-01", transferDate: "2026-05-09" }).rate.surcharge, 0.3);
   });
 
   it("전액 비과세되는 1세대 1주택은 중과 대상이 되지 않는다", () => {
@@ -458,13 +467,14 @@ describe("기본공제와 지방소득세", () => {
 /* ------------------------------------------------------------------ */
 
 describe("연도별 규칙", () => {
-  it("확인한 마지막 연도 이후 양도는 가정 계산을 선택해야 계산된다", () => {
-    const next = LAST_VERIFIED_CG_YEAR + 1;
-    const args: CapitalGainsInput = { ...base, transferDate: `${next}-06-30` };
-    assert.equal(calculateCapitalGains(args).ok, false);
-    const r = ok({ ...args, assumeLatestRules: true });
-    assert.equal(r.status, "verificationRequired");
-    assert.equal(r.verificationNotes.some((n) => n.includes("가정 계산")), true);
+  it("확인한 마지막 연도 이후 양도는 이전 기준으로 대신 계산하지 않는다", () => {
+    assert.equal(LAST_VERIFIED_CG_YEAR, 2027);
+    assert.equal(calculateCapitalGains({ ...base, transferDate: "2027-12-31" }).ok, true);
+    for (const transferDate of ["2028-01-01", "2028-12-31", "2029-01-01"]) {
+      const r = calculateCapitalGains({ ...base, transferDate });
+      assert.equal(r.ok, false, transferDate);
+      if (!r.ok) assert.match(r.errors.join(" "), /2027년 12월 31일 양도분까지 지원/);
+    }
   });
 
   it("등록되지 않은 과거 연도는 거부한다", () => {

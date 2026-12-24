@@ -16,7 +16,6 @@ const highPriceOneHouse = (transferPrice: number, acquisitionPrice: number): Cap
     housesOwned: 1,
     adjustedAreaAtTransfer: false,
     basicDeductionUsed: 0,
-    assumeLatestRules: true,
 });
 
 const shortTerm = (assetType: CapitalGainsInput['assetType'], transferPrice: number, acquisitionPrice: number): CapitalGainsInput => ({
@@ -30,7 +29,6 @@ const shortTerm = (assetType: CapitalGainsInput['assetType'], transferPrice: num
     housesOwned: 1,
     adjustedAreaAtTransfer: false,
     basicDeductionUsed: 0,
-    assumeLatestRules: true,
 });
 
 test('고가 1주택 과세 양도차익: 차익 × (양도가 − 12억) ÷ 양도가가 정확히 정수면 1원을 빼지 않는다', () => {

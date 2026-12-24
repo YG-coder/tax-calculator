@@ -48,3 +48,27 @@ export function inheritanceGiftTax(taxBase: number): number {
 export function localIncomeTax(incomeTax: number): number {
     return Math.floor(incomeTax * 0.1);
 }
+
+/** 기본세율 구간별 [구간 상한, 세율(%), 누진공제액]. basicIncomeTax 와 같은 표다. */
+const BASIC_RATE_QUICK_TABLE: readonly (readonly [number, number, number])[] = [
+    [14_000_000, 6, 0],
+    [50_000_000, 15, 1_260_000],
+    [88_000_000, 24, 5_760_000],
+    [150_000_000, 35, 15_440_000],
+    [300_000_000, 38, 19_940_000],
+    [500_000_000, 40, 25_940_000],
+    [1_000_000_000, 42, 35_940_000],
+    [Infinity, 45, 65_940_000],
+];
+
+/**
+ * (기본세율 + 가산세율) 산출세액을 scale 로 나눈 값의 원 미만 내림. 정수로만 계산한다.
+ * 0.06·0.35 같은 세율은 이진수로 정확히 표현되지 않아 세액이 딱 떨어지는 과세표준에서 1원이 어긋날 수 있다.
+ * 개인지방소득세(지방세법 §92①)는 기본세율의 10분의 1이므로 scale 10 으로 구한다.
+ */
+export function basicIncomeTaxFloor(taxBase: number, surchargePercent = 0, scale: 1 | 10 = 1): number {
+    if (taxBase <= 0) return 0;
+    const [, percent, quickDeduction] = BASIC_RATE_QUICK_TABLE.find(([limit]) => taxBase <= limit)!;
+    const hundredfold = BigInt(taxBase) * BigInt(percent + surchargePercent) - BigInt(quickDeduction) * BigInt(100);
+    return Number(hundredfold / BigInt(100 * scale));
+}

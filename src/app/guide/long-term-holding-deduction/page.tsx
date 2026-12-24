@@ -123,6 +123,15 @@ export default function LongTermHoldingDeductionGuidePage() {
         </section>
 
         <section>
+          <h2 className="text-lg font-bold text-slate-800 mb-2">2028년 양도분부터 달라지는 점</h2>
+          <p>
+            이 글의 표1·표2는 <strong>2027년 12월 31일까지 양도분</strong>에 적용됩니다. 2028년 1월 1일 이후 양도분부터
+            주택은 거주기간을 중심으로 하는 ‘장기거주 소득공제’, 주택이 아닌 토지·건물은 ‘장기보유 소득공제’로
+            바뀝니다. (소득세법 법률 제22151호 제95조, 부칙 제1조·제11조)
+          </p>
+        </section>
+
+        <section>
           <h2 className="text-lg font-bold text-slate-800 mb-2">실제 사례</h2>
 
           <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-4 mb-3">
@@ -159,7 +168,7 @@ export default function LongTermHoldingDeductionGuidePage() {
             </div>
             <div className="rounded-xl border border-slate-100 p-4">
               <p className="font-semibold text-slate-800 mb-1">Q. 다주택자도 장특공을 받나요?</p>
-              <p>일반 표1은 받을 수 있습니다. 다만 다주택자 양도세 중과 유예가 2026년 5월 9일 종료되어, 조정대상지역 주택을 양도하는 다주택자가 중과 대상이 되는 경우에는 장기보유특별공제가 배제됩니다. 해당 여부는 홈택스 모의계산으로 확인하세요.</p>
+              <p>일반 표1은 받을 수 있습니다. 다만 다주택자 양도세 중과 유예가 2026년 5월 9일 종료되어, 조정대상지역 주택을 양도하는 다주택자가 중과 대상이 되는 경우에는 장기보유특별공제가 배제됩니다. 2027년에 중과세율이 완화되는 주택도 마찬가지입니다. 해당 여부는 홈택스 모의계산으로 확인하세요.</p>
             </div>
             <div className="rounded-xl border border-slate-100 p-4">
               <p className="font-semibold text-slate-800 mb-1">Q. 보유기간은 언제부터 계산하나요?</p>
@@ -193,7 +202,7 @@ export default function LongTermHoldingDeductionGuidePage() {
         <section className="border-t pt-4 text-xs text-slate-500">
           <p className="font-semibold text-slate-700 mb-1">참고 자료</p>
           <ul className="list-disc pl-5 space-y-0.5">
-            <li>소득세법 제95조 (양도소득금액과 장기보유 특별공제액)</li>
+            <li>소득세법 제95조 (양도소득금액과 장기보유 특별공제액), 법률 제22151호 부칙 제11조</li>
             <li>국세청 「양도소득세 — 장기보유특별공제」 안내, 홈택스</li>
           </ul>
           <p className="mt-3">

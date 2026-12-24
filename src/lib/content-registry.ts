@@ -144,12 +144,16 @@ export const CALCULATOR_META: Record<CalculatorSlug, ContentMeta> = {
         },
     },
     'property-tax-calculator': {
-        lastReviewed: '2026-08-24',
-        appliesTo: '2026년 주택 재산세 기준 (공정시장가액비율·1주택 특례 포함)',
+        lastReviewed: '2026-12-25',
+        appliesTo:
+            '주택분 재산세 · 2026년: 공정시장가액비율 60%(1주택 43~45%)·1주택 특례세율 · 2027년: 공포된 법령 기준(60%·표준세율), 1주택 특례 연장은 미확정이라 조건부로 표시 · 2028년 이후와 토지·건축물분 미지원',
         sources: [
             { label: '지방세법 제111조(세율)', url: law('지방세법', '제111조') },
+            { label: '지방세법 제111조의2(1세대 1주택 세율 특례)', url: law('지방세법', '제111조의2') },
             { label: '지방세법 제110조(과세표준)', url: law('지방세법', '제110조') },
             { label: '지방세법 제122조(세부담의 상한)', url: law('지방세법', '제122조') },
+            { label: '지방세법 시행령 제109조(공정시장가액비율)', url: law('지방세법 시행령', '제109조') },
+            { label: '지방세법 시행령 제118조(세 부담 상한의 계산방법)', url: law('지방세법 시행령', '제118조') },
         ],
         confirmation: {
             text: '실제 납부 세액은 고지서의 금액이 기준입니다. 재산세는 지방세이므로 위택스 또는 관할 지방자치단체에서 확인·납부합니다. 서울시가 부과한 지방세는 서울시 이택스에서 확인·납부합니다.',
@@ -312,7 +316,7 @@ export const GUIDE_LAST_MODIFIED = {
     'long-term-holding-deduction': '2026-12-24',
     'non-taxable-allowance': '2026-12-24',
     'tax-free-income': '2026-12-24',
-    'property-tax': '2026-07-27',
+    'property-tax': '2026-12-25',
     'car-tax': '2026-09-01',
     'comprehensive-real-estate-tax': '2026-12-24',
 } as const;
@@ -322,7 +326,7 @@ export type GuideSlug = keyof typeof GUIDE_LAST_MODIFIED;
 export const STATIC_PAGE_LAST_MODIFIED = {
     '/': '2026-12-23',
     '/guide': '2026-09-01',
-    '/tax-calendar': '2026-12-11',
+    '/tax-calendar': '2026-12-25',
     '/about': '2026-12-23',
     '/privacy': '2026-10-03',
     '/terms': '2026-12-23',

@@ -7,7 +7,7 @@ import GuideReviewDate from '@/components/GuideReviewDate'
 export const metadata: Metadata = withPageMetadata({
   title: '2026년 재산세 계산 방법과 7월·9월 납부기간',
   description:
-    '주택 공시가격에서 시작하는 2026년 재산세 계산 구조를 공정시장가액비율, 1세대 1주택 특례세율, 도시지역분, 지방교육세, 세부담상한 순으로 정리하고 7월·9월 납부기간과 20만 원 일괄부과 기준까지 사례로 설명합니다.',
+    '주택 공시가격에서 시작하는 2026년 재산세 계산 구조를 공정시장가액비율, 1세대 1주택 특례세율, 도시지역분, 지방교육세, 세부담상한 순으로 정리하고 7월·9월 납부기간과 20만 원 일괄부과 기준, 2027년에 달라지는 점까지 설명합니다.',
   alternates: { canonical: '/guide/property-tax' },
 }, "/guide/property-tax")
 
@@ -29,6 +29,29 @@ export default function PropertyTaxGuidePage() {
       </div>
 
       <article className="prose prose-slate max-w-none text-sm leading-7 text-slate-700 space-y-8">
+
+        <section className="rounded-xl border border-orange-100 bg-orange-50 p-4 text-orange-900">
+          <h2 className="text-lg font-bold mb-2">2027년 재산세에서 확인할 점</h2>
+          <p>
+            이 글의 1세대 1주택 특례 두 가지는 2026년 재산세까지만 정해져 있습니다. 2026년 12월 25일까지
+            공포된 법령만 보면 2027년에는 1세대 1주택도 공정시장가액비율 60%와 표준세율이 적용됩니다.
+          </p>
+          <ul className="list-disc pl-5 space-y-1 mt-2">
+            <li>
+              <strong>특례세율(공시가격 9억 원 이하):</strong> 3년 연장하는 지방세법 개정안이 국회
+              행정안전위원회를 통과했지만 아직 공포되지 않았습니다.
+            </li>
+            <li>
+              <strong>공정시장가액비율 43~45%:</strong> 해마다 시행령으로 정해 왔고, 2027년에 적용할 비율은
+              아직 나오지 않았습니다.
+            </li>
+            <li>다주택자의 비율 60%와 표준세율, 도시지역분, 지방교육세 계산은 2026년과 같습니다.</li>
+          </ul>
+          <p className="mt-2">
+            <Link href="/property-tax-calculator" className="font-semibold underline">재산세 계산기</Link>에서
+            2027년을 고르면 공포된 법령 기준 금액과 특례가 이어질 때의 금액을 함께 보여 줍니다.
+          </p>
+        </section>
 
         <section>
           <h2 className="text-lg font-bold text-slate-800 mb-2">재산세 계산의 큰 흐름</h2>
@@ -144,6 +167,12 @@ export default function PropertyTaxGuidePage() {
             <li>6억 원 초과: <strong>130%</strong></li>
           </ul>
           <p className="mt-3">
+            이 상한은 2024년 전에 재산세가 과세된 주택에만 <strong>2028년까지</strong> 적용됩니다. 2024년 이후
+            처음 과세된 주택에는 적용되지 않고, 대신 과세표준이 한 해에 크게 오르지 않게 하는
+            과세표준상한제가 적용됩니다. 과세표준상한제는 2024년부터 모든 주택에 적용됩니다. (지방세법 제110조
+            제3항, 제122조, 법률 제19230호 부칙 제15조)
+          </p>
+          <p className="mt-3">
             상한은 본세와 도시지역분을 <strong>각각</strong> 전년도 상당액을 기준으로 적용합니다. 두 항목을
             합쳐 한 번에 상한을 씌우는 것이 아니므로, 전년도 세액으로 확인할 때는 본세와 도시지역분을 따로
             보는 것이 정확합니다.
@@ -158,6 +187,10 @@ export default function PropertyTaxGuidePage() {
             20만 원 이하이면 지방자치단체 조례에 따라 7월에 한꺼번에 부과·징수할 수 있습니다. 이는 자동
             확정이 아니라 조례로 정하는 바에 따른 것이므로, 실제 고지 방식은 관할 지방자치단체에서 확인해야
             합니다.
+          </p>
+          <p className="mt-3">
+            납부기한이 토요일·일요일·공휴일이면 그다음 날까지 낼 수 있습니다. 2027년은 7월 31일이
+            토요일이어서 7월분을 <strong>8월 2일(월)</strong>까지 낼 수 있습니다. (지방세기본법 제24조)
           </p>
         </section>
 
@@ -221,7 +254,7 @@ export default function PropertyTaxGuidePage() {
         <section className="border-t pt-4 text-xs text-slate-500">
           <p className="font-semibold text-slate-700 mb-1">참고 자료</p>
           <ul className="list-disc pl-5 space-y-0.5">
-            <li>지방세법 제111조(세율), 제111조의2(1세대 1주택 세율 특례), 제112조(도시지역분), 제115조(납기), 제122조(세부담의 상한)</li>
+            <li>지방세법 제111조(세율), 제111조의2(1세대 1주택 세율 특례), 제112조(도시지역분), 제115조(납기), 제122조(세부담의 상한), 지방세기본법 제24조(기한의 특례)</li>
             <li>지방세법 시행령 제109조(공정시장가액비율)</li>
             <li>국토교통부 부동산공시가격 알리미, 관할 지방자치단체 고지</li>
           </ul>

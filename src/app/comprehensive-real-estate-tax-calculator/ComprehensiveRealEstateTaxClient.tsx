@@ -469,7 +469,7 @@ export default function ComprehensiveRealEstateTaxClient({ initialDate = todayIn
                                 value: propertyTaxPaid,
                                 set: setPropertyTaxPaid,
                                 hint:
-                                    '미입력 시 「지방세법」 세율로 추정합니다. 조례 가감조정 세율이나 재산세 세부담 상한이 적용됐다면 실제 고지액을 입력하세요.' +
+                                    '미입력 시 「지방세법」 세율로 추정합니다. 조례 가감조정 세율이나 재산세 세부담 상한이 적용됐다면 고지서의 본세를 입력하세요. 도시지역분과 지방교육세는 빼고 넣습니다.' +
                                     jointBasisHint,
                             },
                             {

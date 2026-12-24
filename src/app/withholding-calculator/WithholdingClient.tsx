@@ -4,10 +4,18 @@
 import { useState } from 'react'
 import RelatedCalculators from '@/components/RelatedCalculators'
 import SourceNote from '@/components/SourceNote'
+import Won from '@/components/Won'
 import { amountError, amountValue, formatAmount } from '@/lib/utils/amount'
 import { childMonthlyCredit, lookupWithholdingTax } from '@/lib/tax/rules/withholding'
 
 function fmt(n: number) { return n.toLocaleString('ko-KR') }
+
+// 휴대폰에서 글자를 150~200%로 키운 화면(폭 19em 이하)에만 여백과 글자를 줄인다. em 기준이라 글자 100%에서는 적용되지 않는다.
+const pageClass = '[@media(max-width:19em)]:px-2'
+const cardClass = '[@media(max-width:19em)]:px-2'
+const inputClass = 'calc-input pr-8 [@media(max-width:19em)]:px-1.5 [@media(max-width:19em)]:text-[min(1rem,7vw)]'
+const unitClass =
+  'pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 [@media(max-width:19em)]:static [@media(max-width:19em)]:block [@media(max-width:19em)]:translate-y-0 [@media(max-width:19em)]:text-right'
 
 export default function WithholdingCalculatorPage() {
   const [salary,     setSalary]     = useState('')
@@ -32,15 +40,19 @@ export default function WithholdingCalculatorPage() {
   const finalNet       = salaryNum - finalTotal
 
   return (
-    <main className="max-w-3xl mx-auto px-4 py-10">
+    <main className={`max-w-3xl mx-auto px-4 py-10 ${pageClass}`}>
       <h1 className="text-3xl font-bold mb-2">원천징수세액 계산기</h1>
-      <p className="text-slate-500 mb-4">2026년 공식 근로소득 간이세액표 기준 · 참고용</p>
+      <p className="text-slate-500 mb-4">근로소득 간이세액표(2026년 3월 1일 시행) 기준 · 참고용</p>
 
       <div className="mb-6 rounded-xl border border-blue-200 bg-blue-50 p-4 text-xs text-slate-700">
-        <p className="font-semibold text-slate-900 mb-1">2026년 공식 간이세액표 적용</p>
+        <p className="font-semibold text-slate-900 mb-1">현행 공식 간이세액표 적용</p>
         <p>
           소득세법 시행령 별표 2(2026년 2월 27일 개정, 3월 1일 시행)의 646개 급여 구간과
           1,000만원 초과 산식을 적용합니다. 회사의 비과세 급여 처리와 가족 정보에 따라 실제 금액은 달라질 수 있습니다.
+        </p>
+        <p className="mt-2">
+          2027년 급여에도 이 표를 그대로 씁니다. 2026년 12월 24일까지 새로 공포된 간이세액표는 없습니다. 새 표가 공포되면
+          그 시행일부터 떼는 금액이 달라질 수 있습니다.
         </p>
         <p className="mt-2">
           <a href="https://www.hometax.go.kr/websquare/websquare.wq?tm2lIdx=0113000000&amp;tmIdx=0&amp;w2xPath=%2Fui%2Fpp%2Findex_pp.xml" target="_blank" rel="noopener noreferrer"
@@ -50,7 +62,7 @@ export default function WithholdingCalculatorPage() {
         </p>
       </div>
 
-      <div className="calc-card p-6 space-y-5">
+      <div className={`calc-card p-6 space-y-5 ${cardClass}`}>
         <h2 className="text-base font-bold text-slate-800">급여 정보 입력</h2>
 
         <div>
@@ -60,8 +72,8 @@ export default function WithholdingCalculatorPage() {
               onChange={(e) => setSalary(e.target.value)}
               aria-invalid={amountError(salary) !== null}
               aria-describedby={amountError(salary) ? 'salary-error' : undefined}
-              placeholder="예: 3,500,000" className="calc-input pr-8" />
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm pointer-events-none">원</span>
+              placeholder="예: 3,500,000" className={inputClass} />
+            <span className={`${unitClass} text-sm`}>원</span>
           </div>
           {amountError(salary) && (
             <p id="salary-error" role="alert" className="mt-1 text-xs font-semibold text-red-600">{amountError(salary)}</p>
@@ -82,7 +94,10 @@ export default function WithholdingCalculatorPage() {
               <option key={n} value={n}>{n}명</option>
             ))}
           </select>
-          <p className="calc-hint">본인과 배우자도 각각 1명으로 포함해 선택하세요</p>
+          <p className="calc-hint">
+            본인과 배우자도 각각 1명으로 포함해 선택하세요. 배우자와 부양가족의 연간 소득금액은 2026년 귀속 100만원(근로소득만 있으면
+            총급여 500만원) 이하, 2027년 귀속 300만원(근로소득만 있으면 총급여 750만원) 이하여야 합니다.
+          </p>
         </div>
 
         <div>
@@ -93,32 +108,32 @@ export default function WithholdingCalculatorPage() {
               <option key={n} value={n}>{n}명</option>
             ))}
           </select>
-          <p className="calc-hint">간이세액표 자녀수 공제 반영 · 8세 이상 자녀 (1명 월 20,830원, 2명 월 45,830원, 3명~ +월 33,330원/명)</p>
+          <p className="calc-hint break-keep">간이세액표 자녀수 공제 반영 · 8세 이상 자녀 (1명 월 20,830원, 2명 월 45,830원, 3명~ +월 33,330원/명)</p>
         </div>
       </div>
 
       {hasValue ? (
         <div className="mt-6 space-y-4 animate-slide-up" aria-live="polite">
-          <div className="rounded-2xl p-6 text-white" style={{ background: 'linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%)' }}>
+          <div className={`rounded-2xl p-6 text-white ${cardClass}`} style={{ background: 'linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%)' }}>
             <p className="text-blue-100 text-xs font-semibold uppercase tracking-widest mb-1">예상 실수령액 (세금만 차감)</p>
-            <p className="text-4xl font-black tabular-nums">{fmt(finalNet)}<span className="text-2xl font-bold ml-1">원</span></p>
+            <p className="text-4xl font-black tabular-nums [@media(max-width:19em)]:text-[min(2.25rem,13vw)]"><Won n={finalNet} unitClass="text-2xl font-bold ml-1 [@media(max-width:19em)]:text-[min(1.5rem,8vw)]" breakable /></p>
             <div className="mt-3 pt-3 border-t border-white/20 flex flex-wrap gap-x-4 gap-y-1 text-sm text-blue-100">
-              <span>월 세전 {fmt(salaryNum)}원</span>
-              <span>세금 공제 {fmt(finalTotal)}원</span>
+              <span className="break-keep">월 세전 {fmt(salaryNum)}원</span>
+              <span className="break-keep">세금 공제 {fmt(finalTotal)}원</span>
             </div>
           </div>
 
-          <div className="calc-card p-5">
+          <div className={`calc-card p-5 ${cardClass}`}>
             <h3 className="text-sm font-bold text-slate-700 mb-4">원천징수 내역 (세금만)</h3>
             <ul className="space-y-2.5">
-              <li className="flex justify-between text-sm"><span className="text-slate-600">소득세 (2026 공식 간이세액표)</span><span className="font-bold text-blue-600 tabular-nums">{fmt(finalIncomeTax)} 원</span></li>
-              <li className="flex justify-between text-sm"><span className="text-slate-600">지방소득세 (소득세×10%)</span><span className="font-bold text-slate-600 tabular-nums">{fmt(finalLocalTax)} 원</span></li>
+              <li className="flex flex-wrap justify-between gap-x-3 text-sm"><span className="text-slate-600">소득세 (공식 간이세액표)</span><span className="ml-auto text-right font-bold text-blue-600 tabular-nums"><Won n={finalIncomeTax} /></span></li>
+              <li className="flex flex-wrap justify-between gap-x-3 text-sm"><span className="text-slate-600">지방소득세 (소득세×10%)</span><span className="ml-auto text-right font-bold text-slate-600 tabular-nums"><Won n={finalLocalTax} /></span></li>
               {childCredit > 0 && (
-                <li className="flex justify-between text-sm"><span className="text-emerald-600">자녀수 공제 적용 (간이세액표)</span><span className="font-bold text-emerald-600 tabular-nums">−{fmt(childCredit)} 원/월</span></li>
+                <li className="flex flex-wrap justify-between gap-x-3 text-sm"><span className="text-emerald-600">자녀수 공제 적용 (간이세액표)</span><span className="ml-auto text-right font-bold text-emerald-600 tabular-nums"><Won n={childCredit} sign="−" unit="원/월" /></span></li>
               )}
-              <li className="flex justify-between text-sm pt-3 border-t border-slate-100">
+              <li className="flex flex-wrap justify-between gap-x-3 text-sm pt-3 border-t border-slate-100">
                 <span className="font-bold text-slate-800">세금 합계</span>
-                <span className="font-bold text-blue-600 tabular-nums">{fmt(finalTotal)} 원</span>
+                <span className="ml-auto text-right font-bold text-blue-600 tabular-nums"><Won n={finalTotal} /></span>
               </li>
             </ul>
             <p className="mt-3 text-xs text-slate-500">
@@ -191,7 +206,7 @@ export default function WithholdingCalculatorPage() {
             <div className="rounded-xl border border-slate-100 p-4">
               <p className="font-semibold text-slate-800 mb-1">Q. 이 계산기 결과가 급여명세서 실수령액과 다른 이유는?</p>
               <p>
-                본 계산기는 소득세·지방소득세만 반영합니다. 실제 급여에서는 국민연금(4.75%), 건강보험,
+                본 계산기는 소득세·지방소득세만 반영합니다. 실제 급여에서는 국민연금, 건강보험,
                 장기요양, 고용보험 등 4대보험이 추가로 공제되므로 실수령액은 더 낮습니다. 4대보험 포함
                 실수령액은 연봉계산기 류 도구로 확인하세요.
               </p>
@@ -208,8 +223,23 @@ export default function WithholdingCalculatorPage() {
             <div className="rounded-xl border border-slate-100 p-4">
               <p className="font-semibold text-slate-800 mb-1">Q. 부양가족은 누구까지 넣을 수 있나요?</p>
               <p>
-                기본공제 대상은 본인, 배우자, 직계존비속 등으로 소득·나이 요건을 충족해야 합니다.
-                연 소득금액 100만 원(근로소득만 있으면 총급여 500만 원) 이하 등의 요건이 있습니다.
+                본인과 배우자, 생계를 같이하는 부모(60세 이상)·자녀(20세 이하)·형제자매(20세 이하 또는 60세 이상) 등입니다.
+                배우자는 나이를 보지 않고, 장애인인 부양가족은 나이 제한이 없습니다. 두 경우 모두 아래 소득 요건은 갖춰야 합니다.
+              </p>
+              <ul className="mt-2 list-disc pl-5 space-y-1">
+                <li><strong>2026년 귀속까지:</strong> 연간 소득금액 100만 원 이하. 근로소득만 있으면 총급여 500만 원 이하</li>
+                <li><strong>2027년 귀속부터:</strong> 연간 소득금액 300만 원 이하. 근로소득만 있으면 총급여 750만 원 이하</li>
+              </ul>
+              <p className="mt-2">
+                소득금액은 번 돈에서 근로소득공제나 필요경비를 뺀 금액이고, 총급여는 비과세를 뺀 1년 급여 합계입니다.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-slate-100 p-4">
+              <p className="font-semibold text-slate-800 mb-1">Q. 2027년에 소득 요건이 바뀌면 간이세액표도 바뀌나요?</p>
+              <p>
+                아닙니다. 소득 요건은 소득세법 제50조, 간이세액표는 소득세법 시행령 별표 2로 서로 다릅니다. 표의 금액은 그대로이고,
+                2027년에 새로 요건을 갖춘 가족이 있으면 공제대상 가족 수가 늘어 매월 떼는 세금이 줄 수 있습니다.
               </p>
             </div>
 
@@ -226,7 +256,7 @@ export default function WithholdingCalculatorPage() {
         <div className="rounded-xl border border-amber-100 bg-amber-50 p-4 text-xs text-slate-600">
           <p className="font-semibold text-slate-800 mb-1">⚠️ 참고용 안내</p>
           <p>
-            본 계산기는 2026년 3월 1일 시행 공식 간이세액표를 적용하며 소득세·지방소득세만 반영합니다.
+            본 계산기는 2026년 3월 1일 시행 공식 간이세액표의 100% 금액을 적용하며 소득세·지방소득세만 반영합니다.
             비과세 수당, 상여금, 중도 입·퇴사, 4대보험, 회사별 급여 구조에 따라 실제 금액과 차이가 날 수
             있습니다. 신고·정산 전에는 급여명세서와 홈택스 조회 결과를 함께 확인하세요.
           </p>

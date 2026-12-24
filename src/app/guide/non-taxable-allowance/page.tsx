@@ -5,7 +5,7 @@ import Link from 'next/link'
 import GuideReviewDate from '@/components/GuideReviewDate'
 
 export const metadata: Metadata = withPageMetadata({
-  title: '비과세 수당 종류와 한도 — 식대·자가운전 등 (2026)',
+  title: '비과세 수당 종류와 한도 — 식대·자가운전 등 (2026·2027)',
   description:
     '근로소득 중 세금이 붙지 않는 비과세 수당의 종류와 한도를 국세청 기준으로 정리. 식대 월 20만원, 자가운전보조금, 출산·보육수당, 야간근로수당 등을 사례·FAQ와 함께 설명합니다.',
   alternates: { canonical: '/guide/non-taxable-allowance' },
@@ -57,7 +57,8 @@ export default function NonTaxableAllowanceGuidePage() {
                 {[
                   ['식대 (현물 급식 미제공 시)', '월 20만 원'],
                   ['자가운전보조금 (본인 차량·업무용)', '월 20만 원'],
-                  ['출산·6세 이하 자녀 보육수당', '자녀 1인당 월 20만 원'],
+                  ['출산·6세 이하 자녀 보육수당 (2027년 지급분부터 위탁아동 포함)', '자녀 1인당 월 20만 원'],
+                  ['회사 출산지원금', '최대 두 차례, 전액'],
                   ['연구보조비·연구활동비 (교원·연구원 등)', '월 20만 원'],
                   ['생산직 근로자 야간근로수당 등', '연 240만 원'],
                   ['국외근로소득 (일반)', '월 100만 원'],
@@ -82,7 +83,8 @@ export default function NonTaxableAllowanceGuidePage() {
           <ul className="list-disc pl-5 space-y-2">
             <li><strong>식대:</strong> 회사가 현물(구내식당 등)로 식사를 제공하면 그 식사는 비과세지만, 식사를 제공받으면서 별도 식대까지 받으면 그 식대는 과세될 수 있습니다.</li>
             <li><strong>자가운전보조금:</strong> 세법상 비과세 대상이 되는 본인 소유 또는 본인 명의 임차 차량을 업무에 사용하고, 실제 여비를 따로 받지 않을 때 월 20만 원까지 비과세입니다.</li>
-            <li><strong>출산·보육수당:</strong> 6세 이하 자녀 보육과 관련해 받는 수당으로, 2026년 1월 1일 이후 지급분부터 <strong>자녀 1인당</strong> 월 20만 원까지 비과세입니다(예: 6세 이하 자녀 2명이면 월 40만 원).</li>
+            <li><strong>출산·보육수당:</strong> 6세 이하 자녀 보육과 관련해 받는 수당으로, 2026년 1월 1일 이후 지급분부터 <strong>자녀 1인당</strong> 월 20만 원까지 비과세입니다(예: 6세 이하 자녀 2명이면 월 40만 원). 2027년 1월 1일 이후 지급분부터는 6세 이하 위탁아동(그해 6개월 이상 직접 기른 가정위탁 아동)도 1명당 월 20만 원까지 포함됩니다.</li>
+            <li><strong>출산지원금:</strong> 회사가 출산과 관련해 주는 돈입니다. 2026년 12월 31일까지 받은 돈은 자녀가 태어난 날부터 2년 안에 받은 것만, 2027년 1월 1일부터 받는 돈은 출산 전 임신기간에 받은 것도 비과세 대상입니다. 자세한 조건은 <Link href="/guide/tax-free-income" className="text-blue-700 underline font-semibold">근로소득 비과세 판정 방법</Link>에서 확인하세요.</li>
             <li><strong>야간근로수당:</strong> 일반 생산직 등 일정 직종·급여 요건을 갖춘 근로자에게 연 240만 원 한도로 적용됩니다. 광산근로자·일용근로자에게는 해당 수당 전액에 관한 별도 규정이 적용됩니다.</li>
           </ul>
         </section>
@@ -155,7 +157,7 @@ export default function NonTaxableAllowanceGuidePage() {
         <section className="border-t pt-4 text-xs text-slate-500">
           <p className="font-semibold text-slate-700 mb-1">참고 자료</p>
           <ul className="list-disc pl-5 space-y-0.5">
-            <li>소득세법 제12조 (비과세소득), 소득세법 시행령 제17조의2·제18조</li>
+            <li>소득세법 제12조 (비과세소득), 소득세법 시행령 제12조·제16조·제17조·제17조의2</li>
             <li>국세청 「근로소득 비과세 안내」, 홈택스</li>
           </ul>
           <p className="mt-3">

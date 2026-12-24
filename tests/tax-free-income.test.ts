@@ -100,10 +100,18 @@ describe('생산직 대상 기준의 2026년 개정 및 적용례', () => {
   })
 
   it('검증하지 않은 과거·미래 연도에 현재 규정을 자동 적용하지 않는다', () => {
-    for (const year of [2024, 2027, NaN]) {
+    for (const year of [2024, 2028, NaN]) {
       assert.equal(productionRulesForYear(year), null)
       assert.equal(eligible(year, 2_000_000, 30_000_000), false)
     }
+  })
+
+  it('2027년에도 260만원·3,700만원·연 240만원 기준을 그대로 적용한다 (영 제17조, 적용기한 없음)', () => {
+    const rules = productionRulesForYear(2027)!
+    assert.equal(rules.annualExemptionLimit, 2_400_000)
+    for (const [pay, prev, expected] of [
+      [2_599_999, 36_999_999, true], [2_600_000, 37_000_000, true], [2_600_001, 37_000_000, false], [2_600_000, 37_000_001, false],
+    ] as const) assert.equal(eligible(2027, pay, prev), expected, `${pay}/${prev}`)
   })
 
   it('음수·비정상 급여는 대상 판정에서 제외한다', () => {

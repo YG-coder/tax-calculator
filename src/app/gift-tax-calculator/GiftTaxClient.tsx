@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import RelatedCalculators from '@/components/RelatedCalculators'
 import SourceNote from '@/components/SourceNote'
+import Won from '@/components/Won'
 import { inheritanceGiftTax, isBelowInheritanceGiftMinimum } from '@/lib/tax/rules/rates'
 import { amountError, amountValue, formatAmount } from '@/lib/utils/amount'
 
@@ -92,9 +93,9 @@ export default function GiftTaxCalculatorPage() {
         {hasValue && (
           <div className="rounded-xl bg-slate-50 border border-slate-100 px-4 py-3 text-xs text-slate-500 space-y-1">
             <p className="font-semibold text-slate-600 mb-1">입력 요약</p>
-            <div className="flex justify-between"><span>증여금액</span><span className="font-medium text-slate-700">{fmt(giftNum)}원</span></div>
-            <div className="flex justify-between"><span>증여공제</span><span className="font-medium text-emerald-600">−{fmt(deductNum)}원</span></div>
-            <div className="flex justify-between"><span>과세표준</span><span className="font-medium text-slate-700">{fmt(taxBase)}원</span></div>
+            <div className="flex flex-wrap justify-between gap-x-3"><span>증여금액</span><span className="font-medium text-slate-700"><Won n={giftNum} /></span></div>
+            <div className="flex flex-wrap justify-between gap-x-3"><span>증여공제</span><span className="font-medium text-emerald-600"><Won n={deductNum} sign="−" /></span></div>
+            <div className="flex flex-wrap justify-between gap-x-3"><span>과세표준</span><span className="font-medium text-slate-700"><Won n={taxBase} /></span></div>
           </div>
         )}
       </div>
@@ -104,8 +105,8 @@ export default function GiftTaxCalculatorPage() {
           {taxBase > 0 && !belowMinimum ? (
             <div className="rounded-2xl p-6 text-white" style={{ background: 'linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%)' }}>
               <p className="text-blue-100 text-xs font-semibold uppercase tracking-widest mb-1">예상 증여세 (산출세액)</p>
-              <p className="text-4xl font-black tabular-nums">{fmt(tax)}<span className="text-2xl font-bold ml-1">원</span></p>
-              <div className="mt-3 pt-3 border-t border-white/20 text-sm text-blue-100">
+              <p className="[font-size:min(2.25rem,9vw)] leading-tight font-black tabular-nums"><Won n={tax} unitClass="ml-1 text-[0.667em] font-bold" breakable /></p>
+              <div className="mt-3 pt-3 border-t border-white/20 text-sm text-blue-100 [overflow-wrap:anywhere]">
                 과세표준 {fmt(taxBase)}원 기준 · 기한 내 신고 시 신고세액공제(3%) 적용 약 {fmt(afterCredit)}원
               </div>
             </div>
@@ -124,16 +125,16 @@ export default function GiftTaxCalculatorPage() {
             <div className="calc-card p-5">
               <h3 className="text-sm font-bold text-slate-700 mb-4">계산 내역</h3>
               <ul className="space-y-2.5">
-                <li className="flex justify-between text-sm"><span className="text-slate-600">증여금액</span><span className="font-bold text-slate-800 tabular-nums">{fmt(giftNum)} 원</span></li>
-                <li className="flex justify-between text-sm"><span className="text-slate-600">증여재산공제</span><span className="font-bold text-slate-700 tabular-nums">−{fmt(deductNum)} 원</span></li>
-                <li className="flex justify-between text-sm"><span className="text-slate-600">과세표준</span><span className="font-bold text-slate-800 tabular-nums">{fmt(taxBase)} 원</span></li>
-                <li className="flex justify-between text-sm pt-3 border-t border-slate-100">
+                <li className="flex flex-wrap justify-between gap-x-3 text-sm"><span className="text-slate-600">증여금액</span><span className="font-bold text-slate-800 tabular-nums"><Won n={giftNum} /></span></li>
+                <li className="flex flex-wrap justify-between gap-x-3 text-sm"><span className="text-slate-600">증여재산공제</span><span className="font-bold text-slate-700 tabular-nums"><Won n={deductNum} sign="−" /></span></li>
+                <li className="flex flex-wrap justify-between gap-x-3 text-sm"><span className="text-slate-600">과세표준</span><span className="font-bold text-slate-800 tabular-nums"><Won n={taxBase} /></span></li>
+                <li className="flex flex-wrap justify-between gap-x-3 text-sm pt-3 border-t border-slate-100">
                   <span className="font-bold text-slate-800">{belowMinimum ? '증여세 (과세최저한 적용)' : '증여세 (산출세액)'}</span>
-                  <span className="font-bold text-blue-600 tabular-nums">{fmt(tax)} 원</span>
+                  <span className="font-bold text-blue-600 tabular-nums"><Won n={tax} /></span>
                 </li>
-                <li className="flex justify-between text-sm">
+                <li className="flex flex-wrap justify-between gap-x-3 text-sm">
                   <span className="text-slate-500">신고세액공제 3% 적용 시</span>
-                  <span className="font-semibold text-emerald-600 tabular-nums">약 {fmt(afterCredit)} 원</span>
+                  <span className="font-semibold text-emerald-600 tabular-nums">약 <Won n={afterCredit} /></span>
                 </li>
               </ul>
             </div>
@@ -184,7 +185,7 @@ export default function GiftTaxCalculatorPage() {
         </div>
 
         <div>
-          <h2 className="text-lg font-bold text-slate-800 mb-3">2026년 증여세 세율표</h2>
+          <h2 className="text-lg font-bold text-slate-800 mb-3">2026·2027년 증여세 세율표</h2>
           <div className="overflow-x-auto" tabIndex={0}>
             <table className="w-full text-xs border-collapse min-w-[320px]">
               <thead><tr className="bg-slate-50">
@@ -326,7 +327,8 @@ export default function GiftTaxCalculatorPage() {
             <div className="rounded-xl border border-slate-100 p-4">
               <p className="font-semibold text-slate-800 mb-1">Q. 증여받은 재산을 돌려주면 증여세를 안 내도 되나요?</p>
               <p>
-                신고기한(3개월) 이내에 반환하면 처음부터 증여가 없었던 것으로 보아 과세하지 않습니다.
+                부동산·주식 등을 신고기한(3개월) 이내에 반환하면 처음부터 증여가 없었던 것으로 보아 과세하지 않습니다.
+                현금은 신고기한 안에 돌려줘도 이 규정을 적용받지 못합니다(상속세 및 증여세법 제4조 제4항).
                 다만 기한이 지난 뒤 반환하면 반환분에 대해 다시 증여세가 부과될 수 있습니다.
               </p>
             </div>
@@ -344,7 +346,7 @@ export default function GiftTaxCalculatorPage() {
         <div className="rounded-xl border border-amber-100 bg-amber-50 p-4 text-xs text-slate-600">
           <p className="font-semibold text-slate-800 mb-1">⚠️ 참고용 안내</p>
           <p>
-            본 계산기는 2026년 증여세 누진세율을 단순 적용한 도구이며, 10년 합산과세·세대생략 할증·각종
+            본 계산기는 2026·2027년 증여세 누진세율을 단순 적용한 도구이며, 10년 합산과세·세대생략 할증·각종
             특례·가산세 등을 반영하지 않습니다. 실제 신고 세액과 차이가 있을 수 있으니 국세청 홈택스 또는
             세무 전문가를 통해 확인하시기 바랍니다.
           </p>

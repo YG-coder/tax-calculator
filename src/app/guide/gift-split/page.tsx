@@ -5,7 +5,7 @@ import Link from 'next/link'
 import GuideReviewDate from '@/components/GuideReviewDate'
 
 export const metadata: Metadata = withPageMetadata({
-  title: '증여세 절세, 10년 단위 분할 증여 완벽 정리 (2026)',
+  title: '증여세 절세, 10년 단위 분할 증여 완벽 정리',
   description:
     '증여재산공제가 10년마다 갱신되는 원리를 활용한 분할 증여 전략을 정리. 공제 한도, 동일인 합산, 혼인·출산 증여공제 특례까지 사례로 설명합니다.',
   alternates: { canonical: '/guide/gift-split' },
@@ -124,7 +124,7 @@ export default function GiftSplitGuidePage() {
             </div>
             <div className="rounded-xl border border-slate-100 p-4">
               <p className="font-semibold text-slate-800 mb-1">Q. 할아버지가 손주에게 직접 주면요?</p>
-              <p>세대를 건너뛴 증여는 산출세액의 30%(미성년·20억 초과는 40%)가 할증됩니다. 공제는 별도 한도가 적용됩니다.</p>
+              <p>세대를 건너뛴 증여는 산출세액의 30%(미성년·20억 초과는 40%)가 할증됩니다. 공제 한도 5,000만 원(미성년 2,000만 원)은 부모에게 받은 증여와 합쳐서 계산하며, 조부모 몫이 따로 생기지 않습니다.</p>
             </div>
             <div className="rounded-xl border border-slate-100 p-4">
               <p className="font-semibold text-slate-800 mb-1">Q. 혼인 증여공제는 양가에서 각각 받을 수 있나요?</p>

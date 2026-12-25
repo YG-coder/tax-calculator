@@ -5,9 +5,9 @@ import Link from 'next/link'
 import GuideReviewDate from '@/components/GuideReviewDate'
 
 export const metadata: Metadata = withPageMetadata({
-  title: '부가세 신고 체크리스트 (개인사업자, 2026)',
+  title: '부가세 신고 체크리스트 (개인사업자)',
   description:
-    '2026년 제1기 부가가치세 확정신고(7월 27일까지) 대상·기간·준비서류·신고절차와 간이과세자 예외, 자주 하는 실수, 가산세 위험까지 정리한 체크리스트.',
+    '2027년 1월 25일과 7월 26일까지 하는 부가가치세 확정신고의 대상·기간·준비서류·신고절차와 간이과세자 예외, 자주 하는 실수, 가산세 위험까지 정리한 체크리스트.',
   alternates: { canonical: '/guide/vat-filing' },
 }, "/guide/vat-filing")
 
@@ -27,19 +27,18 @@ export default function VatFilingGuidePage() {
         </p>
       </div>
 
-      <article className="prose prose-slate max-w-none text-sm leading-7 text-slate-700 space-y-8">
+      <article className="prose prose-slate max-w-none text-sm leading-7 text-slate-700 space-y-8 [overflow-wrap:anywhere]">
 
-        {/* 2026년 7월 시즌 안내 */}
+        {/* 2027년에 신고하는 두 번의 확정신고 */}
         <section className="rounded-xl border border-blue-200 bg-blue-50 p-5">
-          <h2 className="text-base font-bold text-slate-800 mb-2">📌 2026년 제1기 부가가치세 확정신고</h2>
+          <h2 className="text-base font-bold text-slate-800 mb-2">📌 2027년에 하는 부가가치세 확정신고</h2>
           <ul className="space-y-1 text-sm text-slate-700">
-            <li>· <strong>신고·납부기한:</strong> 2026년 7월 27일(월) <span className="text-xs text-slate-600">— 25일이 토요일이라 다음 영업일로 연장</span></li>
-            <li>· <strong>과세기간:</strong> 2026년 1월 1일 ~ 6월 30일</li>
-            <li>· <strong>대상:</strong> 개인 일반과세자, 법인사업자 (간이과세자는 원칙적으로 제외 — 아래 예외 확인)</li>
+            <li>· <strong>2027년 1월 25일(월)까지:</strong> 2026년 제2기(2026년 7월 1일 ~ 12월 31일). 일반과세자와 법인사업자가 대상이며, 간이과세자는 2026년 1년분을 신고합니다.</li>
+            <li>· <strong>2027년 7월 26일(월)까지:</strong> 2027년 제1기(2027년 1월 1일 ~ 6월 30일). 일반과세자와 법인사업자가 대상입니다. <span className="text-xs text-slate-600">25일이 일요일이라 하루 늦춰집니다.</span></li>
           </ul>
           <div className="mt-3 rounded-lg border border-amber-100 bg-amber-50 p-3">
             <p className="text-sm text-slate-700">
-              <strong>간이과세자도 7월 신고 대상이 될 수 있습니다.</strong> 다음 경우에는 상반기(1.1~6.30)를 과세기간으로 7월 27일까지 신고해야 합니다.
+              <strong>간이과세자도 7월 신고 대상이 될 수 있습니다.</strong> 다음 경우에는 상반기(1.1~6.30)분을 7월 기한까지 신고해야 합니다.
             </p>
             <ul className="list-disc pl-5 mt-1.5 text-sm text-slate-600 space-y-0.5">
               <li>7월 1일자로 일반과세자로 과세유형이 전환된 경우</li>
@@ -60,13 +59,13 @@ export default function VatFilingGuidePage() {
             <li><strong>면세사업자:</strong> 부가세 의무 없음. 다만 매출처별 「사업장현황신고」(2월) 의무 있음.</li>
           </ul>
           <p className="mt-2 text-xs text-slate-500">
-            ※ 매출 기준은 매년 일부 조정되므로 국세청 최신 고시를 확인하세요.
+            ※ 2026년과 2027년의 매출 기준은 같습니다. 부동산임대업과 과세유흥장소는 4,800만 원이 기준입니다.
           </p>
         </section>
 
         <section>
           <h2 className="text-lg font-bold text-slate-800 mb-2">부가세 신고 일정</h2>
-          <div className="rounded-xl border border-slate-100 overflow-hidden mt-3">
+          <div className="rounded-xl border border-slate-100 overflow-x-auto mt-3" tabIndex={0} role="group" aria-label="부가세 신고 일정 표">
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-slate-50">
@@ -76,7 +75,7 @@ export default function VatFilingGuidePage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
-                <tr><td className="px-4 py-2">일반 1기 확정</td><td className="px-4 py-2">7/1 ~ 7/27 <span className="text-xs text-slate-500">(2026)</span></td><td className="px-4 py-2">1/1 ~ 6/30</td></tr>
+                <tr><td className="px-4 py-2">일반 1기 확정</td><td className="px-4 py-2">7/1 ~ 7/25</td><td className="px-4 py-2">1/1 ~ 6/30</td></tr>
                 <tr><td className="px-4 py-2">일반 2기 확정</td><td className="px-4 py-2">1/1 ~ 1/25</td><td className="px-4 py-2">7/1 ~ 12/31</td></tr>
                 <tr><td className="px-4 py-2">간이과세자</td><td className="px-4 py-2">1/1 ~ 1/25</td><td className="px-4 py-2">전년 1/1 ~ 12/31</td></tr>
                 <tr><td className="px-4 py-2">법인 분기별</td><td className="px-4 py-2">분기 종료 후 25일</td><td className="px-4 py-2">해당 분기</td></tr>
@@ -87,7 +86,7 @@ export default function VatFilingGuidePage() {
             법인사업자는 분기마다 신고하므로 연 4회, 개인 일반과세자는 연 2회, 간이과세자는 연 1회 신고합니다.
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            ※ 신고 기한은 공휴일 및 법정기한 연장 여부에 따라 달라질 수 있으므로, 신고 전 국세청 공지를 확인하세요.
+            ※ 마지막 날이 토요일·일요일·공휴일이면 그다음 날까지입니다. 연도별 실제 날짜는 <Link href="/tax-calendar" className="text-blue-700 underline">세금 납부 일정 달력</Link>에서 볼 수 있습니다.
           </p>
         </section>
 
@@ -153,7 +152,7 @@ export default function VatFilingGuidePage() {
           <h2 className="text-lg font-bold text-slate-800 mb-2">놓치기 쉬운 공제·감면</h2>
           <ul className="list-disc pl-5 space-y-1 mt-2">
             <li><strong>전자세금계산서 발급 세액공제:</strong> 직전 연도 사업장별 공급가액 합계 3억 원 미만 사업자가 적시 발급 시 건당 200원, 연 한도 100만 원.</li>
-            <li><strong>신용카드 매출전표 발행 세액공제:</strong> 일반음식점 등 일정 업종이 신용카드·현금영수증 매출에 대해 1.3% 공제(연 한도 있음).</li>
+            <li><strong>신용카드 매출전표 발행 세액공제:</strong> 일반음식점 등 일정 업종이 신용카드·현금영수증 매출의 1.3%를 연 1,000만 원까지 공제. 이 비율과 한도는 2027년 12월 31일까지 적용됩니다(부가가치세법 제46조).</li>
             <li><strong>의제매입세액 공제:</strong> 음식점업·제조업 등이 면세 농수산물을 원재료로 매입한 경우 일정 비율 공제.</li>
             <li><strong>일반택시 운수사업자 부가가치세 경감:</strong> 해당 업종 한정.</li>
           </ul>

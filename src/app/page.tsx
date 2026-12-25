@@ -2,8 +2,10 @@ import { withPageMetadata } from "@/lib/metadata";
 /* src/app/page.tsx — 세금계산기 홈 (대시보드형) */
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 import CalculatorDirectory from '@/components/CalculatorDirectory'
 import GuideReviewDate from '@/components/GuideReviewDate'
+import SeoulMonthSwitch from '@/components/SeoulMonthSwitch'
 import {
   ENABLED_CALCULATORS,
   POPULAR_CALCULATORS,
@@ -12,7 +14,7 @@ import {
 } from '@/lib/calculators'
 import { guideBySlug, guideHref } from '@/lib/guides'
 import { pickFeatured, pickGuides } from '@/lib/home'
-import { MONTH_LABELS, currentMonthInSeoul, monthlyHighlight } from '@/lib/tax-calendar'
+import { MONTH_LABELS, WITHHOLDING_TAX, currentMonthInSeoul, currentYearInSeoul, lastDayInYear, monthlyHighlight, withholdingDue } from '@/lib/tax-calendar'
 
 import { CALCULATOR_META, STATIC_PAGE_LAST_MODIFIED } from '@/lib/content-registry'
 import { BASE_URL, SITE } from '@/lib/site'
@@ -26,6 +28,7 @@ const HOME_MODIFIED_AT = STATIC_PAGE_LAST_MODIFIED['/']
 /**
  * "이번 달" 표시는 서버에서 렌더링한다. 홈 전체를 클라이언트 컴포넌트로 바꾸지 않기 위해서다.
  * 정적 생성된 HTML이 달을 넘겨서도 그대로 남지 않도록 한 시간마다 다시 만든다.
+ * 다시 만들기 전까지의 빈틈은 SeoulMonthSwitch 가 화면에서 메운다.
  */
 export const revalidate = 3600
 
@@ -102,14 +105,213 @@ const KIND_STYLE: Record<string, string> = {
   지방세: 'bg-emerald-50 text-emerald-700',
 }
 
-export default function HomePage() {
-  const month = currentMonthInSeoul()
+type MonthProps = { month: number; year: number }
+
+function QuickCalculators({ month }: MonthProps) {
   const highlight = monthlyHighlight(month)
   const featured = pickFeatured(highlight.items)
   // 대표 카드가 인기 목록 밖의 계산기면 인기 4개를 그대로 작은 카드로 보여준다.
   // 인기 목록 안의 계산기가 대표로 올라간 달에는 나머지 3개만 남는다.
   const otherPopular = POPULAR_CALCULATORS.filter((c) => c.slug !== featured.slug)
-  const guides = pickGuides(highlight.items, 3)
+  return (
+    <>
+      <Link
+        href={calculatorHref(featured.slug)}
+        className="calc-card group mb-3 block p-5 transition-all hover:border-blue-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:p-6"
+      >
+        <div className="flex items-start gap-4">
+          <span aria-hidden="true" className="text-3xl sm:text-4xl">
+            {featured.emoji}
+          </span>
+          <div className="min-w-0">
+            <div className="mb-1 flex flex-wrap items-center gap-2">
+              <span className="rounded-md bg-blue-600 px-2 py-0.5 text-xs font-semibold text-white">
+                {highlight.isUpcoming ? '다음 일정 관련' : `${MONTH_LABELS[highlight.month]} 추천`}
+              </span>
+              {'isNew' in featured && featured.isNew && (
+                <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                  신규
+                </span>
+              )}
+            </div>
+            <h3 className="text-lg font-bold text-slate-900 transition-colors group-hover:text-blue-700">
+              {featured.title}
+            </h3>
+            <p className="mt-1 text-sm leading-relaxed text-slate-600">{featured.description}</p>
+          </div>
+        </div>
+      </Link>
+
+      <div
+        className={
+          otherPopular.length === 4
+            ? 'grid grid-cols-2 gap-3 sm:grid-cols-4'
+            : 'grid grid-cols-1 gap-3 sm:grid-cols-3'
+        }
+      >
+        {otherPopular.map((calc) => (
+          <Link
+            key={calc.slug}
+            href={calculatorHref(calc.slug)}
+            className="calc-card group p-4 transition-all hover:border-blue-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          >
+            <div className="mb-2 flex items-center gap-2">
+              <span aria-hidden="true" className="text-2xl">
+                {calc.emoji}
+              </span>
+              {'isNew' in calc && calc.isNew && (
+                <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                  신규
+                </span>
+              )}
+            </div>
+            <h3 className="text-sm font-bold text-slate-800 transition-colors group-hover:text-blue-700">
+              {calc.title}
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-slate-500">{calc.description}</p>
+          </Link>
+        ))}
+      </div>
+      <p className="mt-3 text-xs leading-relaxed text-slate-500">
+        {featured.title}의 근거 자료:{' '}
+        {CALCULATOR_META[featured.slug].sources.slice(0, 2).map((source, index) => (
+          <span key={source.url}>
+            {index > 0 && ' · '}
+            <a href={source.url} className="text-blue-700 underline">{source.label}</a>
+          </span>
+        ))}
+      </p>
+    </>
+  )
+}
+
+function MonthlySchedule({ month, year }: MonthProps) {
+  const highlight = monthlyHighlight(month)
+  return (
+    <>
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-lg font-bold text-slate-900">
+          {highlight.isUpcoming
+            ? `다음 신고·납부 일정은 무엇인가요? · ${MONTH_LABELS[highlight.month]}`
+            : `${MONTH_LABELS[highlight.month]}에 신고·납부할 세금은 무엇인가요?`}
+        </h2>
+        <Link href="/tax-calendar" className="inline-flex min-h-[32px] items-center text-sm font-semibold text-blue-700 underline">
+          전체 일정 보기 →
+        </Link>
+      </div>
+
+      {highlight.isUpcoming && (
+        <p className="mb-3 text-sm text-slate-600">
+          {MONTH_LABELS[month]}에는 매월 반복되는 원천세 말고는 정해진 일정이 없습니다. 다음으로 가까운 일정을 보여드립니다.
+        </p>
+      )}
+
+      <ul className="space-y-2">
+        {highlight.items.map((item) => (
+          <li key={item.title} className="calc-card p-4 sm:p-5">
+            <div className="mb-1.5 flex flex-wrap items-center gap-2">
+              <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${KIND_STYLE[item.kind]}`}>
+                {item.kind}
+              </span>
+              <span className="text-xs font-semibold text-slate-500">{item.period}</span>
+              {lastDayInYear(item, year) && (
+                <span className="text-xs font-semibold text-slate-700">{year}년 마지막 날 {lastDayInYear(item, year)}</span>
+              )}
+            </div>
+            <h3 className="text-base font-bold text-slate-800">{item.title}</h3>
+            <p className="mt-1 text-sm leading-relaxed text-slate-600">{item.summary}</p>
+            <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
+              <a href={item.basisUrl} className="inline-flex min-h-[32px] items-center text-xs text-blue-700 underline">
+                근거: {item.basis}
+              </a>
+              {item.calculator && (
+                <Link
+                  href={calculatorHref(item.calculator)}
+                  className="inline-flex min-h-[32px] items-center font-semibold text-blue-700 underline"
+                >
+                  {calculatorBySlug(item.calculator).title} →
+                </Link>
+              )}
+              {item.guide && guideBySlug(item.guide) && (
+                <Link href={guideHref(item.guide)} className="inline-flex min-h-[32px] items-center font-semibold text-blue-700 underline">
+                  {guideBySlug(item.guide)!.title} →
+                </Link>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+      <MonthlyWithholding month={month} year={year} />
+    </>
+  )
+}
+
+/** 매월 반복되는 원천세. 이번 달 날짜 한 건만 짧게 보여준다. */
+function MonthlyWithholding({ month, year }: MonthProps) {
+  const due = withholdingDue(month, year)
+  return (
+    <div className="calc-card mt-2 p-4 sm:p-5">
+      <div className="mb-1.5 flex flex-wrap items-center gap-2">
+        <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${KIND_STYLE[WITHHOLDING_TAX.kind]}`}>
+          {WITHHOLDING_TAX.kind}
+        </span>
+        <span className="text-xs font-semibold text-slate-500">매월 반복 · {WITHHOLDING_TAX.period}</span>
+        {due.lastDay && (
+          <span className="text-xs font-semibold text-slate-700">{year}년 {MONTH_LABELS[month]} 기한 {due.lastDay}</span>
+        )}
+      </div>
+      <h3 className="text-base font-bold text-slate-800">{WITHHOLDING_TAX.title}</h3>
+      <p className="mt-1 text-sm leading-relaxed text-slate-600">
+        급여나 용역비를 주면서 세금을 뗀 회사·사업자만 해당합니다. {due.paidIn}에 준 돈에서 뗀 세금을 신고·납부합니다.
+        {due.halfYear && ` 반기별 납부 승인을 받은 사업자는 ${due.halfYear}에 준 돈이 대상입니다.`}
+      </p>
+      <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
+        <a href={WITHHOLDING_TAX.basisUrl} className="inline-flex min-h-[32px] items-center text-xs text-blue-700 underline">
+          근거: {WITHHOLDING_TAX.basis}
+        </a>
+        <Link href="/tax-calendar#withholding" className="inline-flex min-h-[32px] items-center font-semibold text-blue-700 underline">
+          월별 기한 보기 →
+        </Link>
+      </div>
+    </div>
+  )
+}
+
+function SuggestedGuides({ month }: MonthProps) {
+  const guides = pickGuides(monthlyHighlight(month).items, 3)
+  return (
+      <ul className="space-y-2">
+        {guides.map((guide) => (
+          <li key={guide.slug}>
+            <Link
+              href={guideHref(guide.slug)}
+              className="calc-card group block p-4 transition-all hover:border-blue-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            >
+              <div className="mb-1 flex flex-wrap items-center gap-2">
+                <span className="inline-block rounded-md bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">
+                  {guide.category}
+                </span>
+                <GuideReviewDate slug={guide.slug} />
+              </div>
+              <h3 className="text-sm font-bold text-slate-800 transition-colors group-hover:text-blue-700">
+                {guide.title}
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-slate-500">{guide.description}</p>
+            </Link>
+          </li>
+        ))}
+      </ul>
+  )
+}
+
+export default function HomePage() {
+  const month = currentMonthInSeoul()
+  const year = currentYearInSeoul()
+  // 12월 HTML이 1월에 열릴 수 있어 다음 달 내용도 함께 만든다.
+  const next = month === 12 ? { month: 1, year: year + 1 } : { month: month + 1, year }
+  const byMonth = (Section: (props: MonthProps) => ReactNode) => (
+    <SeoulMonthSwitch month={month} current={<Section month={month} year={year} />} next={<Section {...next} />} />
+  )
 
   return (
     <>
@@ -164,72 +366,7 @@ export default function HomePage() {
         {/* ── 2. 빠른 계산기 선택 ───────────────────────────────────── */}
         <section className="mb-10">
           <h2 className="mb-3 text-lg font-bold text-slate-900">바로 계산하려면 어떤 도구를 선택하나요?</h2>
-          <Link
-            href={calculatorHref(featured.slug)}
-            className="calc-card group mb-3 block p-5 transition-all hover:border-blue-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:p-6"
-          >
-            <div className="flex items-start gap-4">
-              <span aria-hidden="true" className="text-3xl sm:text-4xl">
-                {featured.emoji}
-              </span>
-              <div className="min-w-0">
-                <div className="mb-1 flex flex-wrap items-center gap-2">
-                  <span className="rounded-md bg-blue-600 px-2 py-0.5 text-xs font-semibold text-white">
-                    {highlight.isUpcoming ? '다음 일정 관련' : `${MONTH_LABELS[highlight.month]} 추천`}
-                  </span>
-                  {'isNew' in featured && featured.isNew && (
-                    <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
-                      신규
-                    </span>
-                  )}
-                </div>
-                <h3 className="text-lg font-bold text-slate-900 transition-colors group-hover:text-blue-700">
-                  {featured.title}
-                </h3>
-                <p className="mt-1 text-sm leading-relaxed text-slate-600">{featured.description}</p>
-              </div>
-            </div>
-          </Link>
-
-          <div
-            className={
-              otherPopular.length === 4
-                ? 'grid grid-cols-2 gap-3 sm:grid-cols-4'
-                : 'grid grid-cols-1 gap-3 sm:grid-cols-3'
-            }
-          >
-            {otherPopular.map((calc) => (
-              <Link
-                key={calc.slug}
-                href={calculatorHref(calc.slug)}
-                className="calc-card group p-4 transition-all hover:border-blue-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-              >
-                <div className="mb-2 flex items-center gap-2">
-                  <span aria-hidden="true" className="text-2xl">
-                    {calc.emoji}
-                  </span>
-                  {'isNew' in calc && calc.isNew && (
-                    <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
-                      신규
-                    </span>
-                  )}
-                </div>
-                <h3 className="text-sm font-bold text-slate-800 transition-colors group-hover:text-blue-700">
-                  {calc.title}
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed text-slate-500">{calc.description}</p>
-              </Link>
-            ))}
-          </div>
-          <p className="mt-3 text-xs leading-relaxed text-slate-500">
-            {featured.title}의 근거 자료:{' '}
-            {CALCULATOR_META[featured.slug].sources.slice(0, 2).map((source, index) => (
-              <span key={source.url}>
-                {index > 0 && ' · '}
-                <a href={source.url} className="text-blue-700 underline">{source.label}</a>
-              </span>
-            ))}
-          </p>
+          {byMonth(QuickCalculators)}
         </section>
 
         {/* ── 3. 검색·상황별 선택 ───────────────────────────────────── */}
@@ -241,60 +378,12 @@ export default function HomePage() {
 
         {/* ── 4. 이번 달 세금 ───────────────────────────────────── */}
         <section id="this-month" className="mb-10 scroll-mt-16">
-          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-lg font-bold text-slate-900">
-              {highlight.isUpcoming
-                ? `다음 신고·납부 일정은 무엇인가요? · ${MONTH_LABELS[highlight.month]}`
-                : `${MONTH_LABELS[highlight.month]}에 신고·납부할 세금은 무엇인가요?`}
-            </h2>
-            <Link href="/tax-calendar" className="inline-flex min-h-[32px] items-center text-sm font-semibold text-blue-700 underline">
-              전체 일정 보기 →
-            </Link>
-          </div>
-
-          {highlight.isUpcoming && (
-            <p className="mb-3 text-sm text-slate-600">
-              {MONTH_LABELS[month]}에는 정기 납부 일정이 없습니다. 다음으로 가까운 일정을 보여드립니다.
-            </p>
-          )}
-
-          <ul className="space-y-2">
-            {highlight.items.map((item) => (
-              <li key={item.title} className="calc-card p-4 sm:p-5">
-                <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                  <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${KIND_STYLE[item.kind]}`}>
-                    {item.kind}
-                  </span>
-                  <span className="text-xs font-semibold text-slate-500">{item.period}</span>
-                </div>
-                <h3 className="text-base font-bold text-slate-800">{item.title}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-slate-600">{item.summary}</p>
-                <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
-                  <a href={item.basisUrl} className="inline-flex min-h-[32px] items-center text-xs text-blue-700 underline">
-                    근거: {item.basis}
-                  </a>
-                  {item.calculator && (
-                    <Link
-                      href={calculatorHref(item.calculator)}
-                      className="inline-flex min-h-[32px] items-center font-semibold text-blue-700 underline"
-                    >
-                      {calculatorBySlug(item.calculator).title} →
-                    </Link>
-                  )}
-                  {item.guide && guideBySlug(item.guide) && (
-                    <Link href={guideHref(item.guide)} className="inline-flex min-h-[32px] items-center font-semibold text-blue-700 underline">
-                      {guideBySlug(item.guide)!.title} →
-                    </Link>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
+          {byMonth(MonthlySchedule)}
 
           <p className="mt-2.5 text-xs leading-relaxed text-slate-500">
             일정 자료 수정일:{' '}
             <time dateTime={STATIC_PAGE_LAST_MODIFIED['/tax-calendar']}>{STATIC_PAGE_LAST_MODIFIED['/tax-calendar']}</time>
-            {' · '}표시 기간은 법령상 기본 기한이며, 실제 기한은 휴일 등에 따라 달라질 수 있습니다.
+            {' · '}표시 기간은 법령상 기본 기한이며, 마지막 날은 공휴일을 반영한 날짜입니다. 새로 임시공휴일이 지정되면 달라질 수 있습니다.
           </p>
           <p className="mt-2.5 text-xs leading-relaxed text-slate-500">
             기한 마지막 날이 토요일·일요일·공휴일이면 그 다음 날이 기한이 됩니다(
@@ -314,27 +403,7 @@ export default function HomePage() {
               가이드 전체 보기 →
             </Link>
           </div>
-          <ul className="space-y-2">
-            {guides.map((guide) => (
-              <li key={guide.slug}>
-                <Link
-                  href={guideHref(guide.slug)}
-                  className="calc-card group block p-4 transition-all hover:border-blue-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                >
-                  <div className="mb-1 flex flex-wrap items-center gap-2">
-                    <span className="inline-block rounded-md bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">
-                      {guide.category}
-                    </span>
-                    <GuideReviewDate slug={guide.slug} />
-                  </div>
-                  <h3 className="text-sm font-bold text-slate-800 transition-colors group-hover:text-blue-700">
-                    {guide.title}
-                  </h3>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-500">{guide.description}</p>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          {byMonth(SuggestedGuides)}
         </section>
 
         {/* ── 6. 직접 답변 ─────────────────────────────────────── */}

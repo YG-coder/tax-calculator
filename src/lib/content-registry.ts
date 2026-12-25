@@ -76,12 +76,12 @@ const SEOUL_ETAX_LINK: OfficialLink = { label: '서울시 이택스', site: 'seo
 
 export const CALCULATOR_META: Record<CalculatorSlug, ContentMeta> = {
     'vat-calculator': {
-        lastReviewed: '2026-08-24',
-        lastModified: '2026-12-23',
-        appliesTo: '2026년 부가가치세율 10% 기준',
+        lastReviewed: '2026-12-25',
+        lastModified: '2026-12-25',
+        appliesTo: '2026·2027년 부가가치세율 10% 기준',
         sources: [
             { label: '부가가치세법 제30조(세율)', url: law('부가가치세법', '제30조') },
-            { label: '국세청 부가가치세 안내', url: 'https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=7802&mi=2355' },
+            { label: '국세청 부가가치세 안내', url: 'https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?mi=2272&cntntsId=7693' },
         ],
         confirmation: {
             text: '실제 신고·납부 세액은 부가가치세 신고서의 금액이 기준입니다. 신고와 납부는 국세청 홈택스에서 합니다.',
@@ -89,9 +89,9 @@ export const CALCULATOR_META: Record<CalculatorSlug, ContentMeta> = {
         },
     },
     'income-tax-calculator': {
-        lastReviewed: '2026-08-24',
-        lastModified: '2026-12-24',
-        appliesTo: '2026년 종합소득세 기본세율(6~45%) 기준',
+        lastReviewed: '2026-12-25',
+        lastModified: '2026-12-25',
+        appliesTo: '2026·2027년 소득에 적용하는 종합소득세 기본세율(6~45%) 기준',
         sources: [
             { label: '소득세법 제55조(세율)', url: law('소득세법', '제55조') },
             { label: '소득세법 제70조(과세표준확정신고)', url: law('소득세법', '제70조') },
@@ -191,12 +191,12 @@ export const CALCULATOR_META: Record<CalculatorSlug, ContentMeta> = {
         noticePayment: { link: { label: `${NOTICE_LABEL} · 홈택스`, site: 'hometax' } },
     },
     'gift-tax-calculator': {
-        lastReviewed: '2026-08-24',
-        appliesTo: '2026년 증여세 누진세율(10~50%) 기준 · 10년 합산·세대생략 할증 미반영',
+        lastReviewed: '2026-12-25',
+        appliesTo: '2026·2027년 증여세 누진세율(10~50%) 기준 · 10년 합산·세대생략 할증 미반영',
         sources: [
             { label: '상속세 및 증여세법 제56조(세율)', url: law('상속세 및 증여세법', '제56조') },
             { label: '상속세 및 증여세법 제53조(증여재산 공제)', url: law('상속세 및 증여세법', '제53조') },
-            { label: '국세청 증여세 안내', url: 'https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=7728&mi=2451' },
+            { label: '국세청 증여세 안내', url: 'https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?mi=2340&cntntsId=7728' },
         ],
         confirmation: {
             text: '실제 납부 세액은 신고서의 금액이 기준입니다. 증여세 신고와 납부는 국세청 홈택스에서 하며, 신고 전에 세무 전문가를 통해 확인하세요.',
@@ -204,8 +204,8 @@ export const CALCULATOR_META: Record<CalculatorSlug, ContentMeta> = {
         },
     },
     'inheritance-tax-calculator': {
-        lastReviewed: '2026-08-24',
-        appliesTo: '2026년 상속세 누진세율 · 일괄공제·배우자공제·채무공제만 반영',
+        lastReviewed: '2026-12-25',
+        appliesTo: '2026·2027년 상속세 누진세율 · 일괄공제·배우자공제·채무공제만 반영',
         sources: [
             { label: '상속세 및 증여세법 제25조(상속세의 과세표준 및 과세최저한)', url: law('상속세 및 증여세법', '제25조') },
             { label: '상속세 및 증여세법 제26조(세율)', url: law('상속세 및 증여세법', '제26조') },
@@ -281,8 +281,8 @@ export const CALCULATOR_META: Record<CalculatorSlug, ContentMeta> = {
         noticePayment: { link: { label: `${NOTICE_LABEL} · 위택스`, site: 'wetax' }, seoul: SEOUL_ETAX_LINK },
     },
     'vat-type-compare': {
-        lastReviewed: '2026-08-24',
-        appliesTo: '2026년 간이과세 기준 · 납부의무 면제 4,800만원',
+        lastReviewed: '2026-12-25',
+        appliesTo: '2026·2027년 간이과세 기준 · 납부의무 면제 4,800만원',
         sources: [
             { label: '부가가치세법 제61조(간이과세의 적용범위)', url: law('부가가치세법', '제61조') },
             { label: '부가가치세법 제63조(간이과세자의 납부세액)', url: law('부가가치세법', '제63조') },
@@ -301,17 +301,17 @@ export const CALCULATOR_META: Record<CalculatorSlug, ContentMeta> = {
  */
 export const GUIDE_LAST_MODIFIED = {
     'freelancer-tax': '2026-12-24',
-    'vat-filing': '2026-07-22',
-    'income-tax-may': '2026-12-24',
-    'simplified-vs-general-vat': '2026-07-20',
+    'vat-filing': '2026-12-25',
+    'income-tax-may': '2026-12-25',
+    'simplified-vs-general-vat': '2026-12-25',
     'freelancer-refund': '2026-12-24',
-    'business-registration': '2026-06-13',
+    'business-registration': '2026-12-25',
     'one-house-exemption': '2026-12-24',
     'withholding-year-end': '2026-10-14',
-    'gift-split': '2026-06-13',
-    'family-loan': '2026-06-13',
-    'inheritance-vs-gift': '2026-06-13',
-    'inheritance-renounce': '2026-06-13',
+    'gift-split': '2026-12-25',
+    'family-loan': '2026-12-25',
+    'inheritance-vs-gift': '2026-12-25',
+    'inheritance-renounce': '2026-12-25',
     'capital-gains-expenses': '2026-06-13',
     'long-term-holding-deduction': '2026-12-24',
     'non-taxable-allowance': '2026-12-24',
@@ -324,10 +324,10 @@ export const GUIDE_LAST_MODIFIED = {
 export type GuideSlug = keyof typeof GUIDE_LAST_MODIFIED;
 
 export const STATIC_PAGE_LAST_MODIFIED = {
-    '/': '2026-12-23',
+    '/': '2026-12-25',
     '/guide': '2026-09-01',
     '/tax-calendar': '2026-12-25',
-    '/about': '2026-12-23',
+    '/about': '2026-12-25',
     '/privacy': '2026-10-03',
     '/terms': '2026-12-23',
     '/contact': '2026-04-24',

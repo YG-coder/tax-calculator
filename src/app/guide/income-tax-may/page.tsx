@@ -5,7 +5,7 @@ import Link from 'next/link'
 import GuideReviewDate from '@/components/GuideReviewDate'
 
 export const metadata: Metadata = withPageMetadata({
-  title: '5월 종합소득세 신고 가이드 (2026)',
+  title: '5월 종합소득세 신고 가이드',
   description:
     '5월 종합소득세 신고의 전체 흐름을 정리한 무료 가이드. 신고 대상 확인, 모두채움 신고서, 분납 신청, 자주 하는 실수, 세무사 활용까지 한 번에.',
   alternates: { canonical: '/guide/income-tax-may' },
@@ -27,7 +27,7 @@ export default function IncomeTaxMayGuidePage() {
         </p>
       </div>
 
-      <article className="prose prose-slate max-w-none text-sm leading-7 text-slate-700 space-y-8">
+      <article className="prose prose-slate max-w-none text-sm leading-7 text-slate-700 space-y-8 [overflow-wrap:anywhere]">
 
         <section>
           <h2 className="text-lg font-bold text-slate-800 mb-2">5월에는 무슨 일이 일어나나요?</h2>
@@ -145,7 +145,7 @@ export default function IncomeTaxMayGuidePage() {
           <div className="space-y-3 mt-3">
             <div className="rounded-xl border border-slate-100 p-4">
               <p className="font-semibold text-slate-800 mb-1">인적공제</p>
-              <p>본인·배우자·부양가족 1인당 150만 원 기본공제. 경로(70세 이상) 추가 100만 원, 장애인 추가 200만 원.</p>
+              <p>본인·배우자·부양가족 1인당 150만 원 기본공제. 경로(70세 이상) 추가 100만 원, 장애인 추가 200만 원. 배우자·부양가족의 소득 요건은 2026년 소득까지 연 100만 원(근로소득만 있으면 총급여 500만 원) 이하이고, 2027년 소득부터 연 300만 원(총급여 750만 원) 이하입니다.</p>
             </div>
             <div className="rounded-xl border border-slate-100 p-4">
               <p className="font-semibold text-slate-800 mb-1">연금저축·IRP 세액공제</p>

@@ -120,28 +120,30 @@ test('소개 페이지는 한글 주소를 표시하고 ASCII 링크와 올바�
  inspectCopy(html,'소개 페이지');
 });
 
+// Won 이 금액과 "원"을 묶으려고 두른 태그만 벗긴다. 금액 자체는 그대로 비교한다.
+const joinWon=(html:string)=>html.replace(/<span class="whitespace-nowrap">([^<]*)\u00a0원<\/span>/g,'$1 원');
 test('증여세 화면은 과세표준 50만원 미만에서 과세표준은 그대로 보이고 세액은 0원으로 안내한다',()=>{
  const {default:C}=load('src/app/gift-tax-calculator/GiftTaxClient.tsx');const view=uiHarness(C);
- view.change('gift-amount','50499999');let html=view.html();
+ view.change('gift-amount','50499999');let html=joinWon(view.html());
  assert.match(html,/증여세 없음/);assert.match(html,/과세표준 499,999원이 50만원 미만이므로 증여세를 부과하지 않습니다/);
  assert.match(html,/증여세 \(과세최저한 적용\)<\/span><span[^>]*>0 원/);assert.doesNotMatch(html,/49,999/);assert.doesNotMatch(html,/48,499/);
- view.change('gift-amount','50500000');html=view.html();
+ view.change('gift-amount','50500000');html=joinWon(view.html());
  assert.doesNotMatch(html,/증여세 없음/);assert.match(html,/증여세 \(산출세액\)<\/span><span[^>]*>50,000 원/);assert.match(html,/과세표준 500,000원 기준/);
- view.change('gift-amount','50500001');html=view.html();
+ view.change('gift-amount','50500001');html=joinWon(view.html());
  assert.match(html,/증여세 \(산출세액\)<\/span><span[^>]*>50,000 원/);assert.match(html,/과세표준 500,001원 기준/);
- view.change('gift-amount','50000000');html=view.html();
+ view.change('gift-amount','50000000');html=joinWon(view.html());
  assert.match(html,/증여금액이 공제한도 이하이므로/);assert.doesNotMatch(html,/50만원 미만/);
 });
 test('상속세 화면은 과세표준 50만원 미만에서 과세표준은 그대로 보이고 세액은 0원으로 안내한다',()=>{
  const {default:C}=load('src/app/inheritance-tax-calculator/InheritanceTaxClient.tsx');const view=uiHarness(C);
- view.change('estate','505499999');view.change('debts','5000000');let html=view.html();
+ view.change('estate','505499999');view.change('debts','5000000');let html=joinWon(view.html());
  assert.match(html,/상속세 없음/);assert.match(html,/과세표준 499,999원이 50만원 미만이므로 상속세를 부과하지 않습니다/);
  assert.match(html,/예상 상속세 \(과세최저한 적용\)<\/span><span[^>]*>0 원/);assert.doesNotMatch(html,/49,999/);
- view.change('estate','505500000');html=view.html();
+ view.change('estate','505500000');html=joinWon(view.html());
  assert.doesNotMatch(html,/상속세 없음/);assert.match(html,/예상 상속세 \(산출세액\)<\/span><span[^>]*>50,000 원/);assert.match(html,/과세표준 500,000원 기준/);
- view.change('estate','505500001');html=view.html();
+ view.change('estate','505500001');html=joinWon(view.html());
  assert.match(html,/예상 상속세 \(산출세액\)<\/span><span[^>]*>50,000 원/);
- view.change('estate','505000000');html=view.html();
+ view.change('estate','505000000');html=joinWon(view.html());
  assert.match(html,/상속재산이 공제한도 이하이므로/);assert.doesNotMatch(html,/50만원 미만/);
 });
 test('간이·일반과세 비교는 기준액과 같은 연매출부터 ‘기준 이상’으로 안내한다',()=>{

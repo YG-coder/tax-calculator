@@ -5,7 +5,7 @@ import Link from 'next/link'
 import GuideReviewDate from '@/components/GuideReviewDate'
 
 export const metadata: Metadata = withPageMetadata({
-  title: '간이과세자 vs 일반과세자 차이와 전환 기준 (2026)',
+  title: '간이과세자 vs 일반과세자 차이와 전환 기준',
   description:
     '간이과세자와 일반과세자의 매출 기준, 세율, 세금계산서 발급, 신고 횟수 차이를 한눈에 정리. 1억 400만원 기준, 전환 시점, 어느 쪽이 유리한지 사례로 설명합니다.',
   alternates: { canonical: '/guide/simplified-vs-general-vat' },
@@ -105,8 +105,9 @@ export default function SimplifiedVsGeneralVatGuidePage() {
               <p className="font-semibold text-slate-800 mb-1">간이과세 포기</p>
               <p>
                 세금계산서 발급이나 환급이 필요해 일반과세를 택하고 싶다면 <strong>「간이과세 포기 신고」</strong>를
-                할 수 있습니다. 단, 포기하면 이후 3년간 다시 간이과세로 돌아갈 수 없으므로 신중히 판단해야
-                합니다.
+                할 수 있습니다. 단, 포기하면 원칙적으로 3년이 되는 날이 속하는 과세기간까지 간이과세를 다시 적용받지 못합니다.
+                포기할 때 직전 연도 매출이 4,800만 원 미만이었거나 신규 사업자였고, 이후 직전 연도 매출이 4,800만 원 이상
+                1억 400만 원 미만이면 그 전에도 신고하고 다시 적용받을 수 있습니다.
               </p>
             </div>
             <div className="rounded-xl border border-slate-100 p-4">
@@ -178,7 +179,7 @@ export default function SimplifiedVsGeneralVatGuidePage() {
               <p className="font-semibold text-slate-800 mb-1">Q. 한 번 일반과세자가 되면 다시 간이로 못 돌아가나요?</p>
               <p>
                 매출이 기준 아래로 떨어지면 다시 간이과세로 자동 전환될 수 있습니다. 단, 본인이
-                간이과세 포기 신고를 한 경우에는 이후 3년간 간이과세 적용이 제한됩니다.
+                간이과세 포기 신고를 한 경우에는 원칙적으로 3년간 간이과세 적용이 제한되며, 일정 요건을 갖추면 그 전에도 다시 신청할 수 있습니다(부가가치세법 제70조).
               </p>
             </div>
           </div>

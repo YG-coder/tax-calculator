@@ -4,10 +4,9 @@
 import { useState } from 'react'
 import RelatedCalculators from '@/components/RelatedCalculators'
 import SourceNote from '@/components/SourceNote'
+import Won from '@/components/Won'
 import { basicIncomeTax, localIncomeTax } from '@/lib/tax/rules/rates'
 import { amountError, amountValue, formatAmount } from '@/lib/utils/amount'
-
-function fmt(n: number) { return n.toLocaleString('ko-KR') }
 
 export default function IncomeTaxClient() {
   const [income, setIncome]   = useState('')
@@ -28,7 +27,7 @@ export default function IncomeTaxClient() {
   return (
     <main className="max-w-3xl mx-auto px-4 py-10">
       <h1 className="text-3xl font-bold mb-2">종합소득세 계산기</h1>
-      <p className="text-slate-500 mb-6">2026년 누진세율 기준 · 간이 계산 (공제 미반영)</p>
+      <p className="text-slate-500 mb-6">2026·2027년 소득 누진세율 기준 · 간이 계산 (공제 미반영)</p>
 
       {/* 입력 카드 */}
       <div className="calc-card p-6 space-y-5">
@@ -69,9 +68,9 @@ export default function IncomeTaxClient() {
         {hasValue && (
           <div className="rounded-xl bg-slate-50 border border-slate-100 px-4 py-3 text-xs text-slate-500 space-y-1">
             <p className="font-semibold text-slate-600 mb-1">입력 요약</p>
-            <div className="flex justify-between"><span>연 소득</span><span className="font-medium text-slate-700">{fmt(incomeNum)}원</span></div>
-            {expenseNum > 0 && <div className="flex justify-between"><span>필요경비/공제</span><span className="font-medium text-emerald-600">−{fmt(expenseNum)}원</span></div>}
-            <div className="flex justify-between"><span>과세표준</span><span className="font-medium text-slate-700">{fmt(taxBase)}원</span></div>
+            <div className="flex flex-wrap justify-between gap-x-3"><span>연 소득</span><span className="font-medium text-slate-700"><Won n={incomeNum} /></span></div>
+            {expenseNum > 0 && <div className="flex flex-wrap justify-between gap-x-3"><span>필요경비/공제</span><span className="font-medium text-emerald-600"><Won n={expenseNum} sign="−" /></span></div>}
+            <div className="flex flex-wrap justify-between gap-x-3"><span>과세표준</span><span className="font-medium text-slate-700"><Won n={taxBase} /></span></div>
           </div>
         )}
       </div>
@@ -81,33 +80,33 @@ export default function IncomeTaxClient() {
         <div className="mt-6 space-y-4 animate-slide-up" aria-live="polite">
           <div className="rounded-2xl p-6 text-white" style={{ background: 'linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%)' }}>
             <p className="text-blue-100 text-xs font-semibold uppercase tracking-widest mb-1">총 세액</p>
-            <p className="text-4xl font-black tabular-nums">{fmt(totalTax)}<span className="text-2xl font-bold ml-1">원</span></p>
+            <p className="[font-size:min(2.25rem,9vw)] leading-tight font-black tabular-nums"><Won n={totalTax} unitClass="ml-1 text-[0.667em] font-bold" breakable /></p>
             <div className="mt-3 pt-3 border-t border-white/20 flex flex-wrap gap-x-4 gap-y-1 text-sm text-blue-100">
               <span>실효세율 {effectiveRate}%</span>
-              <span>과세표준 {fmt(taxBase)}원</span>
+              <span>과세표준 <Won n={taxBase} /></span>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="calc-card p-4">
               <p className="text-xs font-semibold text-slate-500 mb-1">세후 소득</p>
-              <p className="text-lg font-bold text-emerald-600 tabular-nums">{fmt(netIncome)}원</p>
+              <p className="text-lg font-bold text-emerald-600 tabular-nums"><Won n={netIncome} breakable /></p>
             </div>
             <div className="calc-card p-4">
               <p className="text-xs font-semibold text-slate-500 mb-1">과세표준</p>
-              <p className="text-lg font-bold text-slate-900 tabular-nums">{fmt(taxBase)}원</p>
+              <p className="text-lg font-bold text-slate-900 tabular-nums"><Won n={taxBase} breakable /></p>
             </div>
           </div>
 
           <div className="calc-card p-5">
             <h3 className="text-sm font-bold text-slate-700 mb-4">세금 내역</h3>
             <ul className="space-y-2.5">
-              <li className="flex justify-between text-sm"><span className="text-slate-600">과세표준</span><span className="font-bold text-slate-800 tabular-nums">{fmt(taxBase)} 원</span></li>
-              <li className="flex justify-between text-sm"><span className="text-slate-600">소득세</span><span className="font-bold text-blue-600 tabular-nums">{fmt(incomeTax)} 원</span></li>
-              <li className="flex justify-between text-sm"><span className="text-slate-600">지방소득세 (소득세×10%)</span><span className="font-bold text-slate-700 tabular-nums">{fmt(localTax)} 원</span></li>
-              <li className="flex justify-between text-sm pt-3 border-t border-slate-100">
+              <li className="flex flex-wrap justify-between gap-x-3 text-sm"><span className="text-slate-600">과세표준</span><span className="font-bold text-slate-800 tabular-nums"><Won n={taxBase} /></span></li>
+              <li className="flex flex-wrap justify-between gap-x-3 text-sm"><span className="text-slate-600">소득세</span><span className="font-bold text-blue-600 tabular-nums"><Won n={incomeTax} /></span></li>
+              <li className="flex flex-wrap justify-between gap-x-3 text-sm"><span className="text-slate-600">지방소득세 (소득세×10%)</span><span className="font-bold text-slate-700 tabular-nums"><Won n={localTax} /></span></li>
+              <li className="flex flex-wrap justify-between gap-x-3 text-sm pt-3 border-t border-slate-100">
                 <span className="font-bold text-slate-800">총 세액</span>
-                <span className="font-bold text-red-500 tabular-nums">−{fmt(totalTax)} 원</span>
+                <span className="font-bold text-red-500 tabular-nums"><Won n={totalTax} sign="−" /></span>
               </li>
             </ul>
           </div>
@@ -146,7 +145,7 @@ export default function IncomeTaxClient() {
         </div>
 
         <div>
-          <h2 className="text-lg font-bold text-slate-800 mb-3">2026년 종합소득세 세율표</h2>
+          <h2 className="text-lg font-bold text-slate-800 mb-3">2026·2027년 소득에 적용하는 종합소득세 세율표</h2>
           <div className="overflow-x-auto" tabIndex={0}>
             <table className="w-full text-xs border-collapse min-w-[320px]">
               <thead><tr className="bg-slate-50">
@@ -175,6 +174,7 @@ export default function IncomeTaxClient() {
             </table>
           </div>
           <p className="mt-2 text-xs text-slate-500">
+            2026년 소득은 2027년 5월에, 2027년 소득은 2028년 5월에 신고합니다. 두 해의 세율과 구간은 같습니다.
             누진세율이므로 과세표준 전체에 한 가지 세율이 적용되는 것이 아니라,
             구간별로 해당 세율이 적용됩니다. 예를 들어 과세표준 6천만 원이면 1,400만 원까지는
             6%, 1,400만~5,000만 원 구간은 15%, 5,000만~6,000만 원 구간은 24%가 차등 적용됩니다.
@@ -293,16 +293,16 @@ export default function IncomeTaxClient() {
               <p className="font-semibold text-slate-800 mb-1">Q. 종합소득세를 안 내면 어떻게 되나요?</p>
               <p>
                 신고해서 내야 할 세액에 대한 무신고가산세 20%(부정행위 40%, 복식부기 의무자는 수입금액 기준과 비교해 큰 금액), 납부지연가산세 연 약 8%(일할 계산), 그리고 향후
-                건강보험료·국민연금 산정에도 영향을 미칩니다. 5년이 지나면 시효가 완성되지만
-                고의적 누락은 10년까지 추징될 수 있습니다.
+                건강보험료·국민연금 산정에도 영향을 미칩니다. 국세청이 세금을 부과할 수 있는 기간은 원칙적으로 5년이지만,
+                신고하지 않으면 7년, 부정행위가 있으면 10년입니다(국세기본법 제26조의2).
               </p>
             </div>
 
             <div className="rounded-xl border border-slate-100 p-4">
               <p className="font-semibold text-slate-800 mb-1">Q. 분납이 가능한가요?</p>
               <p>
-                납부 세액이 1,000만 원을 초과하는 경우, 1,000만 원 초과분은 2개월 이내 분납이
-                가능합니다. 신고 시 분납 신청을 함께 체크하면 됩니다.
+                납부 세액이 1,000만 원을 초과하면 일부를 2개월 이내에 나눠 낼 수 있습니다. 납부 세액이 2,000만 원
+                이하이면 1,000만 원을 넘는 금액, 2,000만 원을 넘으면 절반까지입니다. 신고 시 분납 신청을 함께 체크하면 됩니다.
               </p>
             </div>
 
@@ -320,7 +320,7 @@ export default function IncomeTaxClient() {
         <div className="rounded-xl border border-amber-100 bg-amber-50 p-4 text-xs text-slate-600">
           <p className="font-semibold text-slate-800 mb-1">⚠️ 참고용 안내</p>
           <p>
-            본 계산기는 2026년 누진세율을 단순 적용한 도구이며, 인적공제·세액공제·감면·기납부세액 등을
+            본 계산기는 2026·2027년 소득에 적용하는 누진세율을 단순 적용한 도구이며, 인적공제·세액공제·감면·기납부세액 등을
             반영하지 않습니다. 실효세율은 일반적으로 본 계산기 결과보다 낮게 나옵니다.
             정확한 신고는 국세청 홈택스 또는 세무사를 통해 확인하시기 바랍니다.
           </p>

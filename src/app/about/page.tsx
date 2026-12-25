@@ -30,7 +30,7 @@ const CALC_LIST = [
 
 export default function AboutPage() {
   return (
-    <main className="max-w-3xl mx-auto px-4 py-12">
+    <main className="max-w-3xl mx-auto px-4 py-12 [overflow-wrap:anywhere]">
       <h1 className="text-3xl font-bold mb-2 text-center">사이트 소개</h1>
       <p className="text-center text-sm text-slate-500 mb-8">
         taxsim.kr · 무료 세금 계산기 서비스
@@ -152,10 +152,10 @@ export default function AboutPage() {
         <section>
           <h2 className="text-base font-bold text-slate-800 mb-2">업데이트 정책</h2>
           <ul className="list-disc pl-5 space-y-1">
-            <li>현재 적용 기준: <strong>2026년 적용 세율·공제·과세 기준</strong></li>
+            <li>현재 적용 기준: <strong>2026·2027년 세율·공제·과세 기준</strong> (연말정산은 2026년 귀속)</li>
             <li>주요 개정(세율·공제) 발생 시: 1~4주 이내 반영</li>
             <li>근로소득 간이세액표: 법령 또는 공식 표 개정 시 검토·반영</li>
-            <li>최근 점검일: 2026년 7월</li>
+            <li>최근 점검일: 2026년 12월 25일</li>
           </ul>
           <p className="mt-2">
             세법은 매년 개정되며, 특히 종합소득세·양도소득세·상속세는 공제 항목이 빈번히

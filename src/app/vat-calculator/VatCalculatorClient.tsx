@@ -1,20 +1,12 @@
 // src/app/vat-calculator/VatCalculatorClient.tsx
 'use client'
 
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
 import RelatedCalculators from '@/components/RelatedCalculators'
 import SourceNote from '@/components/SourceNote'
+import Won from '@/components/Won'
 import { splitVat } from '@/lib/tax/rules/vat'
 import { amountError, amountValue, formatAmount } from '@/lib/utils/amount'
-
-function fmt(n: number) { return n.toLocaleString('ko-KR') }
-
-/** 큰 금액이 좁은 화면에서 넘치지 않도록 쉼표(자릿수 묶음) 뒤에만 줄바꿈 기회를 둔다. 표시 글자는 fmt와 같다. */
-function fmtWrap(n: number) {
-  return fmt(n).split(',').map((group, i) => (
-    <Fragment key={i}>{i > 0 && <>,<wbr /></>}{group}</Fragment>
-  ))
-}
 
 export default function VatCalculatorClient() {
   const [amount, setAmount] = useState('')
@@ -85,23 +77,23 @@ export default function VatCalculatorClient() {
         <div className="mt-6 space-y-4 animate-slide-up" aria-live="polite">
           <div className="rounded-2xl p-6 text-white" style={{ background: 'linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%)' }}>
             <p className="text-blue-100 text-xs font-semibold uppercase tracking-widest mb-1">총 금액</p>
-            <p className="text-4xl font-black tabular-nums">{fmtWrap(total)}<span className="text-2xl font-bold ml-1">원</span></p>
+            <p className="[font-size:min(2.25rem,9vw)] leading-tight font-black tabular-nums"><Won n={total} unitClass="ml-1 text-[0.667em] font-bold" breakable /></p>
           </div>
 
           <div className="calc-card p-5">
             <h3 className="text-sm font-bold text-slate-700 mb-4">계산 내역</h3>
             <ul className="space-y-2.5">
-              <li className="flex justify-between text-sm">
+              <li className="flex flex-wrap justify-between gap-x-3 text-sm">
                 <span className="text-slate-600">공급가액</span>
-                <span className="font-bold text-slate-800 tabular-nums">{fmt(supply)} 원</span>
+                <span className="font-bold text-slate-800 tabular-nums"><Won n={supply} /></span>
               </li>
-              <li className="flex justify-between text-sm">
+              <li className="flex flex-wrap justify-between gap-x-3 text-sm">
                 <span className="text-slate-600">부가세 (10%)</span>
-                <span className="font-bold text-blue-600 tabular-nums">{fmt(vat)} 원</span>
+                <span className="font-bold text-blue-600 tabular-nums"><Won n={vat} /></span>
               </li>
-              <li className="flex justify-between text-sm pt-3 border-t border-slate-100">
+              <li className="flex flex-wrap justify-between gap-x-3 text-sm pt-3 border-t border-slate-100">
                 <span className="font-bold text-slate-800">합계</span>
-                <span className="font-bold text-slate-900 tabular-nums">{fmt(total)} 원</span>
+                <span className="font-bold text-slate-900 tabular-nums"><Won n={total} /></span>
               </li>
             </ul>
           </div>
@@ -255,7 +247,7 @@ export default function VatCalculatorClient() {
               <p className="font-semibold text-slate-800 mb-1">Q. 간이과세자는 부가세를 어떻게 계산하나요?</p>
               <p>
                 간이과세자는 「공급대가 × 업종별 부가가치율 × 10%」로 계산합니다.
-                업종별 부가가치율은 15%(소매업·재생용 재료수집)부터 40%(부동산임대업·기타 서비스업)까지
+                업종별 부가가치율은 15%(소매업·재생용 재료수집)부터 40%(부동산임대업·전문과학기술서비스업)까지
                 차등 적용되어 일반과세자보다 부담이 적습니다. 본 계산기는 일반과세자
                 기준이므로 간이과세자는 별도 확인이 필요합니다.
               </p>

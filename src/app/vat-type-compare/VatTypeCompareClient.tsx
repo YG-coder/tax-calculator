@@ -3,8 +3,8 @@
 
 // ─────────────────────────────────────────────────────────────
 // ⚠️ 세법 개정 영향 계산기 — 유지보수 주석
-// 기준연도: 2026
-// 마지막 검증일: 2026-07 (국세청 자료 기준)
+// 기준연도: 2026·2027 (두 해 기준이 같다)
+// 마지막 검증일: 2026-12-25 (부가가치세법 법률 제22149호, 시행령 제36133호, 국세청고시 제2026-19호)
 // 개정 시 반드시 재확인할 항목:
 //   1. 간이과세 기준금액 (일반 1억400만, 부동산임대·과세유흥 4,800만, §61)
 //      ※ 과세유흥장소는 부가가치율 미확정으로 계산기 미지원 (안내만)
@@ -20,6 +20,7 @@
 import { useState } from 'react'
 import RelatedCalculators from '@/components/RelatedCalculators'
 import SourceNote from '@/components/SourceNote'
+import Won from '@/components/Won'
 import { amountError, amountValue, formatAmount } from '@/lib/utils/amount'
 import { vatOnInclusiveAmount } from '@/lib/tax/rules/vat'
 
@@ -210,11 +211,11 @@ export default function VatTypeCompareClient() {
             {/* 간이과세 */}
             <div className={`calc-card p-5 ${advice.lean === 'simplified' ? 'ring-2 ring-blue-500' : ''}`}>
               <p className="text-xs font-semibold uppercase tracking-widest text-blue-600 mb-1">간이과세자라면</p>
-              <p className="text-2xl font-black tabular-nums text-slate-900">{fmt(simplifiedVat)}<span className="text-base font-bold ml-1">원</span></p>
+              <p className="text-2xl font-black tabular-nums text-slate-900"><Won n={simplifiedVat} unitClass="ml-1 text-[0.667em] font-bold" breakable /></p>
               <p className="text-xs text-slate-500 mb-3">예상 부가세 {simplifiedExempt && '(납부면제 가능)'}</p>
               <ul className="text-xs text-slate-600 space-y-1">
-                <li>· 산출세액 {fmt(simplifiedGross)}원 (공급대가×{rate * 100}%×10%)</li>
-                <li>· 매입공제 {fmt(simplifiedCredit)}원 (매입×0.5%)</li>
+                <li>· 산출세액 <Won n={simplifiedGross} /> (공급대가×{rate * 100}%×10%)</li>
+                <li>· 매입공제 <Won n={simplifiedCredit} /> (매입×0.5%)</li>
                 <li>· 공제는 산출세액 한도, 초과분 <strong>환급 없음</strong></li>
                 <li>· 4,800만원 미만 시 납부면제</li>
               </ul>
@@ -224,12 +225,12 @@ export default function VatTypeCompareClient() {
             <div className={`calc-card p-5 ${advice.lean === 'general' ? 'ring-2 ring-blue-500' : ''}`}>
               <p className="text-xs font-semibold uppercase tracking-widest text-slate-500 mb-1">일반과세자라면</p>
               <p className={`text-2xl font-black tabular-nums ${generalIsRefund ? 'text-emerald-600' : 'text-slate-900'}`}>
-                {fmt(Math.abs(generalNetVat))}<span className="text-base font-bold ml-1">원</span>
+                <Won n={Math.abs(generalNetVat)} unitClass="ml-1 text-[0.667em] font-bold" breakable />
               </p>
               <p className="text-xs text-slate-500 mb-3">{generalIsRefund ? '예상 부가세 (환급)' : '예상 부가세 (납부)'}</p>
               <ul className="text-xs text-slate-600 space-y-1">
-                <li>· 매출세액 {fmt(generalSalesVat)}원</li>
-                <li>· 매입세액 {fmt(generalPurchaseVat)}원 공제</li>
+                <li>· 매출세액 <Won n={generalSalesVat} /></li>
+                <li>· 매입세액 <Won n={generalPurchaseVat} /> 공제</li>
                 <li>· {generalIsRefund ? <strong className="text-emerald-600">매입이 많아 환급 예상</strong> : '매입 많으면 환급 가능'}</li>
                 <li>· 세금계산서 발급 의무</li>
               </ul>
@@ -301,6 +302,7 @@ export default function VatTypeCompareClient() {
           <h2 className="text-lg font-bold text-slate-800 mb-3">간이과세 기준 (2024년 이후)</h2>
           <ul className="list-disc pl-5 space-y-1">
             <li>직전연도 공급대가 합계액 <strong>1억 400만원 미만</strong>인 개인사업자 (부가가치세법 제61조)</li>
+            <li>지난해 중간에 시작했다면 매출을 <strong>12개월로 환산</strong>해 비교합니다. 1개월이 안 되는 날은 1개월로 봅니다 (제61조 제2항)</li>
             <li>부동산임대업·과세유흥장소는 <strong>4,800만원</strong> 기준으로 별도 적용 (과세유흥장소는 본 계산기 미지원)</li>
             <li>공급대가 <strong>4,800만원 미만</strong>이면 부가세 납부의무 면제 (제69조)</li>
           </ul>
@@ -378,13 +380,14 @@ export default function VatTypeCompareClient() {
               </p>
             </div>
             <div className="rounded-xl border border-slate-100 p-4">
-              <p className="font-semibold text-slate-800 mb-1">Q. 2026년 간이과세 배제기준은 어떻게 확인하나요?</p>
+              <p className="font-semibold text-slate-800 mb-1">Q. 간이과세 배제기준은 어떻게 확인하나요?</p>
               <p>
-                2026년 2기부터는{" "}
+                2026년 7월 1일부터는{" "}
                 <a href="https://www.law.go.kr/LSW/admRulLsInfoP.do?admRulSeq=2100000281834" target="_blank" rel="noopener noreferrer" className="underline">
                   국세청고시 제2026-19호
                 </a>
-                를 확인하세요. 매출 기준 외에 업종·규모·소재지 기준을 적용하며, 제5조의 지역 예외,
+                를 적용합니다. 2027년에 적용할 새 고시는 2026년 12월 25일까지 확인되지 않았으며, 새 고시가 나오면 그
+                기준을 따르세요. 매출 기준 외에 업종·규모·소재지 기준을 적용하며, 제5조의 지역 예외,
                 제6조의 적용순위와 제7조의 관할세무서장 확인에 따른 예외도 함께 봐야 합니다.
                 이 계산기는 주소·업종별 배제 여부를 자동 판정하지 않습니다.
               </p>

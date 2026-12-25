@@ -4,21 +4,27 @@
 import { useState } from 'react'
 import RelatedCalculators from '@/components/RelatedCalculators'
 import SourceNote from '@/components/SourceNote'
+import Won from '@/components/Won'
 import { amountError, amountValue, formatAmount } from '@/lib/utils/amount'
-import { calcInheritanceTax, spouseDeduction, spouseStatutoryShare } from '@/lib/tax/rules/inheritance'
+import { calcInheritanceTax, lumpSumDeduction, spouseDeduction, spouseDeductionLimit, spouseStatutoryShare } from '@/lib/tax/rules/inheritance'
 import { isBelowInheritanceGiftMinimum } from '@/lib/tax/rules/rates'
 
 function fmt(n: number) { return n.toLocaleString('ko-KR') }
 
+// 버튼 이름은 실제로 빼는 공제와 같아야 한다. 배우자 단독상속에는 일괄공제 선택지를 보여주지 않는다.
 const DEDUCTION_PRESETS = [
-  { label: '일괄공제 5억', value: '500000000', desc: '대부분 이쪽이 유리' },
+  { label: '일괄공제 5억', value: 'default', desc: '대부분 이쪽이 유리' },
   { label: '기초공제+기타인적공제 직접 입력', value: 'custom', desc: '합계가 5억을 넘을 때' },
+]
+const SOLE_SPOUSE_PRESETS = [
+  { label: '기초공제 2억', value: 'default', desc: '배우자 단독상속에 적용' },
+  { label: '기초공제+기타인적공제 직접 입력', value: 'custom', desc: '더할 인적공제가 있을 때' },
 ]
 
 export default function InheritanceTaxCalculatorPage() {
   const [estate,        setEstate]        = useState('')
   const [debts,         setDebts]         = useState('')
-  const [deductPreset,  setDeductPreset]  = useState('500000000')
+  const [deductPreset,  setDeductPreset]  = useState('default')
   const [customDeduct,  setCustomDeduct]  = useState('')
   const [hasSpouse,     setHasSpouse]     = useState(false)
   const [childCount,    setChildCount]    = useState('0')
@@ -32,11 +38,16 @@ export default function InheritanceTaxCalculatorPage() {
   // 상속세 과세가액 = 상속재산 − 채무·공과금·장례비
   const taxableEstate = Math.max(0, estateNum - debtsNum)
 
-  const baseDeduct   = deductPreset === 'custom' ? amountValue(customDeduct) : amountValue(deductPreset)
+  // 배우자가 있고 자녀 수가 0이면 배우자 혼자 상속인인 경우 → 일괄공제를 쓸 수 없다 (상증법 §21②)
+  const isSoleSpouse = hasSpouse && childNum === 0
+  const isCustom     = deductPreset === 'custom'
+  const presets      = isSoleSpouse ? SOLE_SPOUSE_PRESETS : DEDUCTION_PRESETS
+  const baseDeduct   = isCustom ? amountValue(customDeduct) : lumpSumDeduction(isSoleSpouse)
+  const baseLabel    = isCustom ? '직접 입력한 공제' : isSoleSpouse ? '기초공제' : '일괄공제'
   const spouseDeduct = hasSpouse ? spouseDeduction(taxableEstate, childNum, spouseNum) : 0
   const deductNum    = baseDeduct + spouseDeduct
   const hasError     = [estate, debts].some((value) => amountError(value) !== null) ||
-    (deductPreset === 'custom' && amountError(customDeduct) !== null) ||
+    (isCustom && amountError(customDeduct) !== null) ||
     (hasSpouse && amountError(spouseShare) !== null)
   const hasValue     = estateNum > 0 && !hasError
 
@@ -92,7 +103,7 @@ export default function InheritanceTaxCalculatorPage() {
         <div>
           <label className="calc-label">상속공제 선택</label>
           <div className="flex flex-wrap gap-2">
-            {DEDUCTION_PRESETS.map(({ label, value, desc }) => (
+            {presets.map(({ label, value, desc }) => (
               <button key={value} type="button"
                 aria-pressed={deductPreset === value}
                 onClick={() => setDeductPreset(value)}
@@ -106,7 +117,7 @@ export default function InheritanceTaxCalculatorPage() {
               </button>
             ))}
           </div>
-          {deductPreset === 'custom' && (
+          {isCustom && (
             <>
               <div className="relative mt-2">
                 <input type="text" inputMode="numeric" pattern="[0-9,]*" id="custom-deduct" value={formatAmount(customDeduct)}
@@ -121,7 +132,11 @@ export default function InheritanceTaxCalculatorPage() {
               )}
             </>
           )}
-          <p className="calc-hint">기본공제 2억 + 기타인적공제, 또는 일괄공제 5억 중 큰 금액 선택 가능</p>
+          <p className="calc-hint">
+            {isSoleSpouse
+              ? '배우자 단독상속에는 일괄공제 5억을 쓸 수 없습니다. 장애인공제처럼 더할 인적공제가 있으면 기초공제 2억과 합한 금액을 직접 입력하세요.'
+              : '기초공제 2억 + 기타인적공제, 또는 일괄공제 5억 중 큰 금액 선택 가능'}
+          </p>
         </div>
 
         <div className="border-t border-slate-100 pt-5">
@@ -140,7 +155,7 @@ export default function InheritanceTaxCalculatorPage() {
             <div className="mt-3 space-y-4">
               <div>
                 <span className="calc-label">자녀(직계비속) 수</span>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   {[0, 1, 2, 3, 4].map((n) => (
                     <button key={n} type="button" aria-pressed={childCount === String(n)}
                       onClick={() => setChildCount(String(n))}
@@ -154,6 +169,19 @@ export default function InheritanceTaxCalculatorPage() {
                 <p className="calc-hint">
                   배우자 법정상속분 = 1.5 ÷ (1.5 + 자녀 수) = {(spouseStatutoryShare(childNum) * 100).toFixed(1)}%
                 </p>
+                {isSoleSpouse && (
+                  <div className="mt-2 space-y-1.5 rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-slate-700">
+                    <p>
+                      자녀 수가 0명이면 배우자 혼자 상속하는 것으로 가정합니다. 이때는 일괄공제 5억원을 쓸 수 없고 기초공제
+                      2억원과 그 밖의 인적공제만 뺍니다(상속세 및 증여세법 제21조 제2항).
+                    </p>
+                    <p>
+                      실제 상속인이 배우자뿐인지는 가족관계로 확인하세요. 자녀가 있으면 상속을 포기했거나 배우자가 협의분할로
+                      모두 받아도 자녀 수를 고르세요. 자녀 없이 돌아가신 분의 부모가 함께 상속하면 부모 수를 고르세요.
+                      법정상속분 비율이 같습니다.
+                    </p>
+                  </div>
+                )}
               </div>
 
               <div>
@@ -177,10 +205,10 @@ export default function InheritanceTaxCalculatorPage() {
 
               {hasValue && (
                 <div className="rounded-xl bg-blue-50/60 border border-blue-100 px-4 py-3 text-xs text-slate-600 space-y-1">
-                  <div className="flex justify-between"><span>법정상속분 기준 한도</span>
-                    <span className="font-medium text-slate-700">{fmt(Math.floor(Math.min(taxableEstate * spouseStatutoryShare(childNum), 3_000_000_000)))}원</span></div>
-                  <div className="flex justify-between"><span>적용 배우자공제</span>
-                    <span className="font-semibold text-blue-700">{fmt(Math.floor(spouseDeduct))}원</span></div>
+                  <div className="flex flex-wrap justify-between gap-x-3"><span>법정상속분 기준 한도</span>
+                    <span className="font-medium text-slate-700"><Won n={spouseDeductionLimit(taxableEstate, childNum)} /></span></div>
+                  <div className="flex flex-wrap justify-between gap-x-3"><span>적용 배우자공제</span>
+                    <span className="font-semibold text-blue-700"><Won n={spouseDeduct} /></span></div>
                 </div>
               )}
             </div>
@@ -195,16 +223,16 @@ export default function InheritanceTaxCalculatorPage() {
         {hasValue && (
           <div className="rounded-xl bg-slate-50 border border-slate-100 px-4 py-3 text-xs text-slate-500 space-y-1">
             <p className="font-semibold text-slate-600 mb-1">입력 요약</p>
-            <div className="flex justify-between"><span>상속재산</span><span className="font-medium text-slate-700">{fmt(estateNum)}원</span></div>
+            <div className="flex flex-wrap justify-between gap-x-3"><span>상속재산</span><span className="font-medium text-slate-700"><Won n={estateNum} /></span></div>
             {debtsNum > 0 && (
-              <div className="flex justify-between"><span>채무·공과금·장례비</span><span className="font-medium text-emerald-600">−{fmt(debtsNum)}원</span></div>
+              <div className="flex flex-wrap justify-between gap-x-3"><span>채무·공과금·장례비</span><span className="font-medium text-emerald-600"><Won n={debtsNum} sign="−" /></span></div>
             )}
-            <div className="flex justify-between"><span>상속세 과세가액</span><span className="font-medium text-slate-700">{fmt(taxableEstate)}원</span></div>
-            <div className="flex justify-between"><span>일괄공제 등</span><span className="font-medium text-emerald-600">−{fmt(baseDeduct)}원</span></div>
+            <div className="flex flex-wrap justify-between gap-x-3"><span>상속세 과세가액</span><span className="font-medium text-slate-700"><Won n={taxableEstate} /></span></div>
+            <div className="flex flex-wrap justify-between gap-x-3"><span>{baseLabel}</span><span className="font-medium text-emerald-600"><Won n={baseDeduct} sign="−" /></span></div>
             {hasSpouse && (
-              <div className="flex justify-between"><span>배우자 상속공제</span><span className="font-medium text-emerald-600">−{fmt(Math.floor(spouseDeduct))}원</span></div>
+              <div className="flex flex-wrap justify-between gap-x-3"><span>배우자 상속공제</span><span className="font-medium text-emerald-600"><Won n={spouseDeduct} sign="−" /></span></div>
             )}
-            <div className="flex justify-between"><span>과세표준</span><span className="font-medium text-slate-700">{fmt(taxBase)}원</span></div>
+            <div className="flex flex-wrap justify-between gap-x-3"><span>과세표준</span><span className="font-medium text-slate-700"><Won n={taxBase} /></span></div>
           </div>
         )}
       </div>
@@ -214,8 +242,8 @@ export default function InheritanceTaxCalculatorPage() {
           {taxBase > 0 && !belowMinimum ? (
             <div className="rounded-2xl p-6 text-white" style={{ background: 'linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%)' }}>
               <p className="text-blue-100 text-xs font-semibold uppercase tracking-widest mb-1">예상 상속세 (산출세액)</p>
-              <p className="text-4xl font-black tabular-nums">{fmt(totalTax)}<span className="text-2xl font-bold ml-1">원</span></p>
-              <p className="mt-2 text-sm text-blue-100">과세표준 {fmt(taxBase)}원 기준 · 지방소득세 없음</p>
+              <p className="[font-size:min(2.25rem,9vw)] leading-tight font-black tabular-nums"><Won n={totalTax} unitClass="ml-1 text-[0.667em] font-bold" breakable /></p>
+              <p className="mt-2 text-sm text-blue-100 [overflow-wrap:anywhere]">과세표준 {fmt(taxBase)}원 기준 · 지방소득세 없음</p>
             </div>
           ) : (
             <div className="calc-card p-6 bg-emerald-50 border-emerald-100">
@@ -241,19 +269,19 @@ export default function InheritanceTaxCalculatorPage() {
             <div className="calc-card p-5">
               <h3 className="text-sm font-bold text-slate-700 mb-4">계산 내역</h3>
               <ul className="space-y-2.5">
-                <li className="flex justify-between text-sm"><span className="text-slate-600">상속재산 총액</span><span className="font-bold text-slate-800 tabular-nums">{fmt(estateNum)} 원</span></li>
-                <li className="flex justify-between text-sm"><span className="text-slate-600">채무·공과금·장례비</span><span className="font-bold text-slate-700 tabular-nums">−{fmt(debtsNum)} 원</span></li>
-                <li className="flex justify-between text-sm"><span className="text-slate-600">일괄공제 등</span><span className="font-bold text-slate-700 tabular-nums">−{fmt(baseDeduct)} 원</span></li>
-                <li className="flex justify-between text-sm"><span className="text-slate-600">배우자 상속공제</span><span className="font-bold text-slate-700 tabular-nums">−{fmt(Math.floor(spouseDeduct))} 원</span></li>
-                <li className="flex justify-between text-sm"><span className="text-slate-600">과세표준</span><span className="font-bold text-slate-800 tabular-nums">{fmt(taxBase)} 원</span></li>
-                <li className="flex justify-between text-sm pt-3 border-t border-slate-100">
+                <li className="flex flex-wrap justify-between gap-x-3 text-sm"><span className="text-slate-600">상속재산 총액</span><span className="font-bold text-slate-800 tabular-nums"><Won n={estateNum} /></span></li>
+                <li className="flex flex-wrap justify-between gap-x-3 text-sm"><span className="text-slate-600">채무·공과금·장례비</span><span className="font-bold text-slate-700 tabular-nums"><Won n={debtsNum} sign="−" /></span></li>
+                <li className="flex flex-wrap justify-between gap-x-3 text-sm"><span className="text-slate-600">{baseLabel}</span><span className="font-bold text-slate-700 tabular-nums"><Won n={baseDeduct} sign="−" /></span></li>
+                <li className="flex flex-wrap justify-between gap-x-3 text-sm"><span className="text-slate-600">배우자 상속공제</span><span className="font-bold text-slate-700 tabular-nums"><Won n={spouseDeduct} sign="−" /></span></li>
+                <li className="flex flex-wrap justify-between gap-x-3 text-sm"><span className="text-slate-600">과세표준</span><span className="font-bold text-slate-800 tabular-nums"><Won n={taxBase} /></span></li>
+                <li className="flex flex-wrap justify-between gap-x-3 text-sm pt-3 border-t border-slate-100">
                   <span className="font-bold text-slate-800">{belowMinimum ? '예상 상속세 (과세최저한 적용)' : '예상 상속세 (산출세액)'}</span>
-                  <span className="font-bold text-blue-600 tabular-nums">{fmt(totalTax)} 원</span>
+                  <span className="font-bold text-blue-600 tabular-nums"><Won n={totalTax} /></span>
                 </li>
-                <li className="flex justify-between text-sm"><span className="text-slate-600">기한 내 신고 시 신고세액공제 3%</span><span className="font-bold text-emerald-600 tabular-nums">{filingCredit > 0 ? '−' : ''}{fmt(filingCredit)} 원</span></li>
-                <li className="flex justify-between text-sm">
+                <li className="flex flex-wrap justify-between gap-x-3 text-sm"><span className="text-slate-600">기한 내 신고 시 신고세액공제 3%</span><span className="font-bold text-emerald-600 tabular-nums"><Won n={filingCredit} sign={filingCredit > 0 ? '−' : ''} /></span></li>
+                <li className="flex flex-wrap justify-between gap-x-3 text-sm">
                   <span className="font-bold text-slate-800">신고세액공제 적용 후</span>
-                  <span className="font-bold text-slate-900 tabular-nums">{fmt(totalTax - filingCredit)} 원</span>
+                  <span className="font-bold text-slate-900 tabular-nums"><Won n={totalTax - filingCredit} /></span>
                 </li>
               </ul>
             </div>
@@ -286,7 +314,7 @@ export default function InheritanceTaxCalculatorPage() {
         <div>
           <h2 className="text-lg font-bold text-slate-800 mb-3">주요 상속공제 항목</h2>
           <ul className="list-disc pl-5 space-y-1">
-            <li><strong>일괄공제 5억 원:</strong> 기초공제(2억) + 그 밖의 인적공제 합계와 비교해 큰 금액을 선택. 대부분 일괄공제 5억이 유리합니다.</li>
+            <li><strong>일괄공제 5억 원:</strong> 기초공제(2억) + 그 밖의 인적공제 합계와 비교해 큰 금액을 선택. 대부분 일괄공제 5억이 유리합니다. 배우자가 혼자 상속하면 일괄공제를 쓸 수 없습니다.</li>
             <li><strong>배우자 상속공제:</strong> 최소 5억 원, 배우자가 실제 상속받은 금액 기준 최대 30억 원까지.</li>
             <li><strong>금융재산 상속공제:</strong> 순금융재산의 20%(최대 2억 원, 2천만 원 이하는 전액).</li>
             <li><strong>동거주택 상속공제:</strong> 요건 충족 시 최대 6억 원.</li>
@@ -301,7 +329,7 @@ export default function InheritanceTaxCalculatorPage() {
         </div>
 
         <div>
-          <h2 className="text-lg font-bold text-slate-800 mb-3">2026년 상속세 세율표</h2>
+          <h2 className="text-lg font-bold text-slate-800 mb-3">2026·2027년 상속세 세율표</h2>
           <div className="overflow-x-auto" tabIndex={0}>
             <table className="w-full text-xs border-collapse min-w-[320px]">
               <thead><tr className="bg-slate-50">
@@ -378,12 +406,12 @@ export default function InheritanceTaxCalculatorPage() {
         <div>
           <h2 className="text-lg font-bold text-slate-800 mb-3">신고 시기와 절차</h2>
           <p>
-            상속세는 <strong>상속개시일이 속하는 달의 말일부터 6개월 이내</strong>(피상속인이 비거주자인
-            경우 9개월)에 신고·납부합니다. 예를 들어 3월 15일 사망이면 9월 30일까지입니다. 기한 내
+            상속세는 <strong>상속개시일이 속하는 달의 말일부터 6개월 이내</strong>(피상속인이나
+            상속인이 외국에 주소를 둔 경우 9개월)에 신고·납부합니다. 예를 들어 3월 15일 사망이면 9월 30일까지입니다. 기한 내
             신고하면 산출세액의 3%를 신고세액공제로 차감해 줍니다.
           </p>
           <p className="mt-2">
-            납부세액이 큰 경우 분납(1,000만 원 초과분), 연부연납(2,000만 원 초과 시 담보 제공),
+            납부세액이 큰 경우 2개월 분납(1,000만 원 초과 시), 연부연납(2,000만 원 초과 시 담보 제공),
             요건을 갖춘 부동산·유가증권의 물납이 가능합니다. 기한을 넘기면 무신고가산세와
             납부지연가산세가 부과됩니다.
           </p>
@@ -407,7 +435,8 @@ export default function InheritanceTaxCalculatorPage() {
                 배우자 상속공제(최소 5억~최대 30억)와 일괄공제 5억이 더해지면 중산층 규모 상속에서는
                 과세표준이 0이 되는 경우가 많습니다. 다만 배우자공제는 &lsquo;배우자가 있다&rsquo;는 사실만으로
                 자동 적용되는 정액 공제가 아니라, 배우자가 실제로 상속받은 금액과 법정상속분 한도로
-                결정됩니다. 배우자가 상속을 거의 받지 않으면 최소 5억원만 공제됩니다.
+                결정됩니다. 배우자가 상속을 거의 받지 않으면 최소 5억원만 공제됩니다. 배우자 혼자 상속하면
+                일괄공제 5억 대신 기초공제 2억이 적용됩니다.
               </p>
             </div>
 
@@ -441,7 +470,7 @@ export default function InheritanceTaxCalculatorPage() {
         <div className="rounded-xl border border-amber-100 bg-amber-50 p-4 text-xs text-slate-600">
           <p className="font-semibold text-slate-800 mb-1">⚠️ 참고용 안내</p>
           <p>
-            본 계산기는 2026년 상속세 누진세율에 일괄공제·배우자 상속공제·채무 공제만 적용한 간이
+            본 계산기는 2026·2027년 상속세 누진세율에 일괄공제·배우자 상속공제·채무 공제만 적용한 간이
             도구입니다. 금융재산공제·동거주택공제·사전증여 합산·가업상속공제 등 실제 적용 항목을
             반영하지 않으므로 신고 세액과 차이가 있을 수 있습니다. 정확한 신고는
             국세청 홈택스 또는 세무 전문가를 통해 확인하시기 바랍니다.

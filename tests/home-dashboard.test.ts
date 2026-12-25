@@ -67,7 +67,7 @@ describe("이번 달 일정 선택", () => {
   });
 
   it("일정이 있는 달은 그 달을 그대로 보여준다", () => {
-    for (const m of [1, 3, 4, 5, 6, 7, 9, 10, 12]) {
+    for (const m of [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12]) {
       const h = monthlyHighlight(m);
       assert.equal(h.month, m);
       assert.equal(h.isUpcoming, false);
@@ -77,25 +77,24 @@ describe("이번 달 일정 선택", () => {
 
   it("일정이 없는 달은 다음으로 가까운 달로 넘어간다", () => {
     assert.deepEqual(
-      [2, 8, 11].map((m) => {
+      [8].map((m) => {
         const h = monthlyHighlight(m);
         return [h.month, h.isUpcoming];
       }),
-      [
-        [3, true],
-        [9, true],
-        [12, true],
-      ],
+      [[9, true]],
     );
   });
 
-  it("12월 다음은 다음 해 1월로 돌아온다", () => {
-    // 12월은 일정이 있으므로, 폴백 순환은 11월에서 확인한다.
-    const h = monthlyHighlight(11);
-    assert.equal(h.month, 12);
-    // 순환이 실제로 도는지: 가상의 빈 달 순회가 1월로 이어지는지 확인
-    const wrapped = ((12 - 1 + 1) % 12) + 1;
-    assert.equal(wrapped, 1);
+  it("연말정산은 2·3월, 성실신고확인은 6월, 중간예납은 11월에 나온다", () => {
+    const has = (month: number, keyword: string) =>
+      scheduleForMonth(month).some((i) => i.title.includes(keyword));
+    assert.ok(has(2, "연말정산 (근로자)"));
+    assert.ok(has(3, "연말정산분 원천세"));
+    assert.ok(has(6, "성실신고확인서 제출자"));
+    assert.ok(has(11, "중간예납"));
+    // 새 일정이 기존 달의 대표 계산기를 바꾸지 않는다
+    assert.equal(pickFeatured(scheduleForMonth(3)).slug, "car-tax-calculator");
+    assert.equal(pickFeatured(scheduleForMonth(6)).slug, "property-tax-calculator");
   });
 
   it("모든 달이 결과를 낸다 (빈 화면이 생기지 않는다)", () => {
